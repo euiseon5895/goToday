@@ -1,0 +1,3 @@
+# Application Settings (copy to application.properties)
+# Local upload root directory (must be writable by Tomcat)
+upload.path=/app/upload/

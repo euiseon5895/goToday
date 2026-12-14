@@ -40,6 +40,13 @@ public class ReservationServiceImpl implements ReservationService{
 		if (reservationDTO == null || contentVO == null) {
             throw new IllegalArgumentException("예약 정보와 콘텐츠 정보 누락");
         }
+		if (reservationDTO.getAdult_qty() < 0 || reservationDTO.getTeen_qty() < 0 || reservationDTO.getChild_qty() < 0) {
+			throw new IllegalArgumentException("예매 수량은 음수일 수 없습니다.");
+		}
+		int totalQty = reservationDTO.getAdult_qty() + reservationDTO.getTeen_qty() + reservationDTO.getChild_qty();
+		if (totalQty < 1 || totalQty > 10) {
+			throw new IllegalArgumentException("예매 수량은 1매 이상 10매 이하여야 합니다.");
+		}
 		
 		int adultPrice = reservationDTO.getAdult_qty() * contentVO.getAdult_price();
 		int teenPrice = reservationDTO.getTeen_qty() * contentVO.getTeen_price();
@@ -98,16 +105,13 @@ public class ReservationServiceImpl implements ReservationService{
 		boolean ticketSucceed = false; 
 		try {
 			
-			//confirm 중복 호출로 인한 결제 내역 중복 저장 방지
-			PaymentVO existToss = reservationMapper.findByPaymentKey(paymentKey);
-			if (existToss != null) {
-			    log.warn("[DUPLICATE_CONFIRM] paymentKey={}, orderId={}", paymentKey, orderId);
-
-			    ReservationVO existReservation =
-			        reservationMapper.findByReservationId(existToss.getReservation_id());
-
-			    
-			    return existReservation;
+			//confirm 중복 호출로 인한 결제 내역 중복 저장 방지 (무료 결제는 paymentKey가 null)
+			if (paymentKey != null && !paymentKey.isEmpty()) {
+				PaymentVO existToss = reservationMapper.findByPaymentKey(paymentKey);
+				if (existToss != null) {
+				    log.warn("[DUPLICATE_CONFIRM] paymentKey={}, orderId={}", paymentKey, orderId);
+				    return reservationMapper.findByReservationId(existToss.getReservation_id());
+				}
 			}
 			
 			// 잔여 확인 후 티켓 선차감 (중복 결제 방지)
@@ -238,7 +242,7 @@ public class ReservationServiceImpl implements ReservationService{
 	}
 
 	@Override
-	@Transactional
+	@Transactional(rollbackFor = Exception.class)
 	public ReservationVO createReservationWithPaymentent(ReservationVO reservationVO, PaymentVO paymentVO) throws Exception {
 		//예약 상태를 완료로 변경
 		reservationVO.setReservation_status("DONE");
@@ -276,6 +280,7 @@ public class ReservationServiceImpl implements ReservationService{
 	}
 
 	@Override
+	@Transactional(rollbackFor = Exception.class)
 	public void updatePaymentStatus(String order_key) {
 		try {
 			PaymentVO payment = reservationMapper.findByOrderId(order_key);

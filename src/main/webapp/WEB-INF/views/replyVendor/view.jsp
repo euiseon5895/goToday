@@ -22,14 +22,31 @@
 <link rel="stylesheet" href="${ctx}/css/reset.css" />
 <link rel="stylesheet" href="${ctx}/css/contents.css" />
 <script>
+	function submitPost(action) {
+		var form = document.createElement('form');
+		form.method = 'POST';
+		form.action = action;
+		var idInput = document.createElement('input');
+		idInput.type = 'hidden';
+		idInput.name = 'reply_vendor_id';
+		idInput.value = '${vo.reply_vendor_id}';
+		form.appendChild(idInput);
+		var iframeInput = document.createElement('input');
+		iframeInput.type = 'hidden';
+		iframeInput.name = 'isIframe';
+		iframeInput.value = '${isIframe == "true" ? "true" : "false"}';
+		form.appendChild(iframeInput);
+		document.body.appendChild(form);
+		form.submit();
+	}
 	function del() {
 		if (confirm('삭제하시겠습니까?')) {
-			location.href = 'delete?reply_vendor_id=${vo.reply_vendor_id}&isIframe=${param.isIframe}';
+			submitPost('delete');
 		}
 	}
 	function delAdminOnly() {
 		if (confirm('답변을 삭제하시겠습니까?')) {
-			location.href = 'deleteAdminOnly?reply_vendor_id=${vo.reply_vendor_id}&isIframe=${param.isIframe}';
+			submitPost('deleteAdminOnly');
 		}
 	}
 </script>

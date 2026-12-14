@@ -117,7 +117,7 @@ public class ContentServiceImpl implements ContentService {
 	
 	public ContentVO updateContentStatus(ContentVO vo) {
 		
-		LocalDate today = LocalDate.now();
+		LocalDate today = LocalDate.now(KST);
 		
 	
 		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");

@@ -31,7 +31,7 @@ public interface VendorService {
 	int updateReservationStatus(int reserve_id);
 	List<ContentVO> getAllContentForFilter(int userId);
 	VendorReservationListDTO findReservationByVendorMobile(int reserve_id);
-	int findReservationWithVendorMoblieStatus(int reserve_id);
+	Integer findReservationWithVendorMoblieStatus(int reserve_id);
 
 
 }

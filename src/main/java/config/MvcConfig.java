@@ -6,7 +6,7 @@ import org.mybatis.spring.SqlSessionFactoryBean;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.beans.factory.config.PropertyPlaceholderConfigurer;
+import org.springframework.context.support.PropertySourcesPlaceholderConfigurer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -44,14 +44,6 @@ public class MvcConfig implements WebMvcConfigurer{
 	private String username;
 	@Value("${db.password}")
 	private String password;
-	//사진 관련 
-
-
-    // Kakao
-    @Value("${kakao.rest-api-key}")
-    private String kakaoRestApiKey;
-    @Value("${kakao.redirect-uri}")
-    private String kakaoRedirectUri;
 	
 	public void configureDefaultServletHandling(DefaultServletHandlerConfigurer configurer) {
 		configurer.enable();
@@ -81,10 +73,10 @@ public class MvcConfig implements WebMvcConfigurer{
 		dataSource.setPassword(password);
 		
 		// 이 코드들을 추가해야 프로퍼티 설정이 적용
-	    dataSource.setMaximumPoolSize(maxPoolSize); // 3으로 설정됨
-	    dataSource.setMinimumIdle(minIdle);         // 1로 설정됨
-	    dataSource.setIdleTimeout(10000);           // 10초
-	    dataSource.setMaxLifetime(30000);           // 30초v
+	    dataSource.setMaximumPoolSize(Math.max(maxPoolSize, 10));
+	    dataSource.setMinimumIdle(Math.max(minIdle, 2));
+	    dataSource.setIdleTimeout(600000);
+	    dataSource.setMaxLifetime(1800000);
 	    
 		return dataSource;
 	}
@@ -118,8 +110,8 @@ public class MvcConfig implements WebMvcConfigurer{
 
 	//DB property, API properties 등록
 	@Bean
-	public static PropertyPlaceholderConfigurer properties() {
-		PropertyPlaceholderConfigurer config = new PropertyPlaceholderConfigurer();
+	public static PropertySourcesPlaceholderConfigurer properties() {
+		PropertySourcesPlaceholderConfigurer config = new PropertySourcesPlaceholderConfigurer();
 		config.setLocations(
 				new ClassPathResource("db.properties"),
 				new ClassPathResource("api.properties"),
@@ -164,8 +156,10 @@ public class MvcConfig implements WebMvcConfigurer{
 	
 	@Override
 	public void addResourceHandlers(ResourceHandlerRegistry registry) {
+	    String normalized = (uploadPath != null && !uploadPath.endsWith("/") && !uploadPath.endsWith("\\"))
+	            ? uploadPath + "/" : uploadPath;
 	    registry.addResourceHandler("/upload/**")
-	            .addResourceLocations("file:" + uploadPath);
+	            .addResourceLocations("file:" + normalized);
 	}
 	
 }

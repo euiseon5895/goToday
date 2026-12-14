@@ -10,7 +10,7 @@
 
 <aside class="sidebar">
 	<div class="sidebar-header">
-		<h1 class="logo">ExhibiReserve</h1>
+		<h1 class="logo">GoToday</h1>
 		<p class="logo-sub">VENDOR MANAGEMENT</p>
 	</div>
 
@@ -36,7 +36,7 @@
 			<div class="name-wrapper user-name-trigger">
 				<strong class="user-name"> <c:choose>
 						<c:when test="${not empty loginSess}">
-		                        ${loginSess.name}
+		                        <c:out value="${loginSess.name}" />
 		                    </c:when>
 						<c:otherwise>
 		                        잘못된 접근입니다.

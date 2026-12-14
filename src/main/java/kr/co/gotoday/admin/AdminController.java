@@ -37,7 +37,7 @@ public class AdminController {
 	        model.addAttribute("url", "login");
 	        return "common/return";
 	    }
-		if(login.getEmail().contains("@")) {
+		if(login.getAdmin() != 1) {
 			model.addAttribute("cmd", "move");
 			model.addAttribute("msg", "관리자 전용 페이지입니다.");
 			model.addAttribute("url", "main");
@@ -124,14 +124,14 @@ public class AdminController {
 	}
 	
 	//활성화 상태 변경
-	@GetMapping("/admin/content_manage/act")
+	@PostMapping("/admin/content_manage/act")
 	@ResponseBody
 	public int updateActive(@RequestParam int content_id) {
 	    return adminService.updateActive(content_id);
 	}
 
 	//삭제 변경
-	@GetMapping("/admin/content_manage/delete")
+	@PostMapping("/admin/content_manage/delete")
 	@ResponseBody
 	public int updateDelete(@RequestParam int content_id) {
 		return adminService.updateDelete(content_id);
@@ -156,7 +156,7 @@ public class AdminController {
 	        model.addAttribute("url", "login");
 	        return "common/return";
 	    }
-		if(login.getEmail().contains("@")) {
+		if(login.getAdmin() != 1) {
 			model.addAttribute("cmd", "move");
 			model.addAttribute("msg", "관리자 전용 페이지입니다.");
 			model.addAttribute("url", "main");

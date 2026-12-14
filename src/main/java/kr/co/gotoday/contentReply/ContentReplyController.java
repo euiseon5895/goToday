@@ -141,21 +141,41 @@ public class ContentReplyController {
 	// 상인이 답변을 달 경우
 
 	@GetMapping("/detail/inquiry/write/vendor.do")
-	public String moveWrite(@RequestParam("creply_id") int creply_id, Model model) {
-		List<ContentReplyVO> question = contentReplyService.showDetailByID(creply_id);
-		if (question != null && !question.isEmpty()) {
-			model.addAttribute("parent", question.get(0));
+	public String moveWrite(@RequestParam("creply_id") int creply_id, HttpSession sess, Model model) {
+		UserVO user = (UserVO) sess.getAttribute("loginSess");
+		if (user == null) {
+			model.addAttribute("msg", "로그인이 필요한 서비스입니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
 		}
+		List<ContentReplyVO> question = contentReplyService.showDetailByID(creply_id);
+		if (question == null || question.isEmpty()) {
+			model.addAttribute("msg", "존재하지 않는 게시글입니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
+		ContentReplyVO parent = question.get(0);
+		int vendorId = contentService.selectIdByContentId(parent.getContent_id());
+		if (user.getUser_id() != vendorId && user.getAdmin() != 1) {
+			model.addAttribute("msg", "해당 콘텐츠의 업체만 답변할 수 있습니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
+		model.addAttribute("parent", parent);
 		return "content_reply/content_vendor_write";
 	}
 
 	@PostMapping("/detail/inquiry/write/vendor.do")
 	public String writeVendor(HttpSession sess, ContentReplyVO vo, Model model,@RequestParam(value = "file", required = false) MultipartFile file,HttpServletRequest request,RedirectAttributes rttr) {
 		UserVO Uservo = (UserVO) sess.getAttribute("loginSess");
+		if (Uservo == null) {
+			model.addAttribute("msg", "로그인이 필요한 서비스입니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
 		int vendor_id = contentService.selectIdByContentId(vo.getContent_id());
-		if (Uservo.getUser_id() != vendor_id) {
-			// 같은 상인이 아닌경우에는
-			model.addAttribute("msg", "관리자만 문의사항을 남길 수 있습니다.");
+		if (Uservo.getUser_id() != vendor_id && Uservo.getAdmin() != 1) {
+			model.addAttribute("msg", "해당 콘텐츠의 업체만 답변을 남길 수 있습니다.");
 			model.addAttribute("cmd", "back");
 			return "common/return";
 		}
@@ -189,15 +209,8 @@ public class ContentReplyController {
 				}
 		int success = contentReplyService.vendorCreate(vo);
 		if (success == 1) {
-			// 성공했을 경우
-			
-			
-			int success2=contentReplyService.updateStatus(vo.getGno());
-			if(success2==1){
-				
-				rttr.addFlashAttribute("msg", "등록되었습니다.");
+			rttr.addFlashAttribute("msg", "등록되었습니다.");
 			return "redirect:/detail/" + vo.getContent_id() + "?tab=inquiry";
-				}
 		}
 		
 			model.addAttribute("msg", "답변 등록에 실패했습니다.");
@@ -261,6 +274,12 @@ public class ContentReplyController {
 	    ContentReplyVO original = contentReplyService.getReplyForUser(vo.getCreply_id(), user.getUser_id());
 	    if (original == null) {
 	        model.addAttribute("msg", "권한이 없거나 존재하지 않는 게시글입니다.");
+	        model.addAttribute("cmd", "back");
+	        return "common/return";
+	    }
+	    int replyCount = contentReplyService.showStatus(original.getGno());
+	    if (replyCount >= 1 && user.getRole() == 0) {
+	        model.addAttribute("msg", "답변완료된 글은 수정할 수 없습니다.");
 	        model.addAttribute("cmd", "back");
 	        return "common/return";
 	    }
@@ -372,6 +391,17 @@ public class ContentReplyController {
 		
 		ContentReplyVO tmp = question.get(0);
 		int vendor_id = contentService.selectIdByContentId(tmp.getContent_id());
+		if (tmp.getSecret() == 1) {
+			boolean allowed = userVO != null
+					&& (userVO.getUser_id() == tmp.getUser_id()
+						|| userVO.getUser_id() == vendor_id
+						|| userVO.getAdmin() == 1);
+			if (!allowed) {
+				model.addAttribute("msg", "비밀글은 작성자와 해당 업체만 열람할 수 있습니다.");
+				model.addAttribute("cmd", "back");
+				return "common/return";
+			}
+		}
 		
 		question.get(0).setVendor_id(vendor_id);
 		model.addAttribute("vo", question.get(0));

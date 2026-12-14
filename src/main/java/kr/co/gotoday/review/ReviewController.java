@@ -108,21 +108,48 @@ public class ReviewController {
 
 		try {
 			UserVO userVO = (UserVO) sess.getAttribute("loginSess");
+			if (userVO == null) {
+				response.put("success", false);
+				response.put("message", "로그인이 필요합니다.");
+				return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).body(response);
+			}
+			if (rating < 1 || rating > 5) {
+				response.put("success", false);
+				response.put("message", "별점은 1~5점 사이여야 합니다.");
+				return ResponseEntity.badRequest().body(response);
+			}
+
+			ReservationDetailDTO reservationDetail = reservationService.findReservationDetailById(reservationId, userVO.getUser_id());
+			if (reservationDetail == null) {
+				response.put("success", false);
+				response.put("message", "본인의 예약 내역에 대해서만 리뷰를 작성할 수 있습니다.");
+				return ResponseEntity.badRequest().body(response);
+			}
+			if (!"VISITED".equalsIgnoreCase(reservationDetail.getReservation_status())) {
+				response.put("success", false);
+				response.put("message", "이용 완료된 예약에 대해서만 리뷰를 작성할 수 있습니다.");
+				return ResponseEntity.badRequest().body(response);
+			}
+			if (reviewService.checkReviewExists(reservationId)) {
+				response.put("success", false);
+				response.put("message", "이미 해당 예약에 대한 리뷰를 작성하셨습니다.");
+				return ResponseEntity.badRequest().body(response);
+			}
 
 			// 이미지 업로드 처리
 			String[] imageNames = processImageUpload(imageFile);
 
-			// ReviewVO 생성
+			// ReviewVO 생성 (DB 예약 정보 기준으로 content_id / 방문일시 고정)
 			ReviewVO reviewVO = new ReviewVO();
 			reviewVO.setContent(content);
 			reviewVO.setRating(rating);
-			reviewVO.setContent_id(contentId);
+			reviewVO.setContent_id(reservationDetail.getContent_id());
 			reviewVO.setReservation_id(reservationId);
 			reviewVO.setUser_id(userVO.getUser_id());
 			reviewVO.setImage_org(imageNames[0]);
 			reviewVO.setImage_new(imageNames[1]);
-			reviewVO.setVisited_at(visitedAt);
-			reviewVO.setVisited_time_zone(visitedTimeZone);
+			reviewVO.setVisited_at(reservationDetail.getReserved_for_at());
+			reviewVO.setVisited_time_zone(reservationDetail.getTime_zone());
 
 			reviewService.createReview(reviewVO);
 
@@ -152,6 +179,22 @@ public class ReviewController {
 
 		try {
 			UserVO userVO = (UserVO) sess.getAttribute("loginSess");
+			if (userVO == null) {
+				response.put("success", false);
+				response.put("message", "로그인이 필요합니다.");
+				return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED).body(response);
+			}
+			if (rating < 1 || rating > 5) {
+				response.put("success", false);
+				response.put("message", "별점은 1~5점 사이여야 합니다.");
+				return ResponseEntity.badRequest().body(response);
+			}
+			ReviewVO oldReview = reviewService.findReviewById(reviewId);
+			if (oldReview == null || oldReview.getUser_id() != userVO.getUser_id()) {
+				response.put("success", false);
+				response.put("message", "수정 권한이 없습니다.");
+				return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).body(response);
+			}
 
 			ReviewVO reviewVO = new ReviewVO();
 			reviewVO.setReview_id(reviewId);
@@ -159,21 +202,15 @@ public class ReviewController {
 			reviewVO.setContent(content);
 			reviewVO.setRating(rating);
 
-			//새로운 이미지가 업로드 되거나 사진을 유지 한다면 -> DB에 새로 저장 or 기존 이름 저
 	        if (imageFile != null && !imageFile.isEmpty()) {
 	            String[] imageNames = processImageUpload(imageFile);
 	            reviewVO.setImage_org(imageNames[0]);
 	            reviewVO.setImage_new(imageNames[1]);
-	            
 	        } else if (keepImage) {
-	            // DB에서 기존 정보를 불러와서 원본 이름과 변경된 이름을 다시 세팅해줌
-	            ReviewVO oldReview = reviewService.findReviewById(reviewId);
-	            if (oldReview != null) {
-	                reviewVO.setImage_org(oldReview.getImage_org());
-	                reviewVO.setImage_new(oldReview.getImage_new());
-	            }
+	            reviewVO.setImage_org(oldReview.getImage_org());
+	            reviewVO.setImage_new(oldReview.getImage_new());
 	        } else {
-	            reviewVO.setImage_org(null);	//삭제하거나 안 넣으면 null
+	            reviewVO.setImage_org(null);
 	            reviewVO.setImage_new(null);
 	        }
 

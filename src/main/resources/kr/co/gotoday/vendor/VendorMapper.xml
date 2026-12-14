@@ -116,16 +116,19 @@
 	        adult_price = #{adult_price},
 	        teen_price = #{teen_price},
 	        child_price = #{child_price},
+	        <if test="main_image_path != null and main_image_path != ''">
+	            main_image_path = #{main_image_path},
+	        </if>
 	        detail_description = #{detail_description},
 	        content_time = #{content_time},
 	        instagram_url = #{instagram_url},
 	        x_url = #{x_url},
 	        content_status = #{content_status},
 	        is_active = #{is_active},
-	        is_delete = #{is_delete},
-	        place_tag = #{place_tag}
-		WHERE content_id = #{content_id}	
-		</set> 
+	        is_delete = #{is_delete}
+		</set>
+		WHERE content_id = #{content_id}
+		  AND user_id = #{user_id}
 	</update>
 
 </mapper>

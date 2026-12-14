@@ -147,11 +147,11 @@ body {
 	display: table-row-group; 
 }
 
-.list td style ="text-align:left ;" a {
+.list td a {
 	text-decoration: none;
 	color: #222;
 	font-weight: 600;
-	transition: 0.2s;
+	transition: color 0.2s;
 }
 
 .list td a:hover {

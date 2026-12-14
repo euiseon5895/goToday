@@ -1,12 +1,14 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
     pageEncoding="UTF-8"%>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions"%>
 
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>Search</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>검색 | GoToday</title>
 
 <!--  search 전용 CSS -->
 <link rel="stylesheet" href="<c:url value='/css/search.css'/>">
@@ -26,7 +28,7 @@
     <!-- 상단 검색바 -->
     <form id="searchForm" class="search-top" action="${pageContext.request.contextPath}/search" method="get">
       <div class="search-input-wrap">
-        <input class="search-input" type="search" name="q" value="${search.q}" placeholder="검색어를 입력하세요" autocomplete="off">
+        <input class="search-input" type="search" name="q" value="${fn:escapeXml(search.q)}" placeholder="검색어를 입력하세요" autocomplete="off">
         <button type="button" class="clear-btn" id="clearQBtn" aria-label="clear">×</button>
         <button type="submit" class="submit-btn" aria-label="search"><span class="material-symbols-outlined">search</span></button>
       </div>

@@ -37,10 +37,14 @@ public class ContentReplyServiceImpl implements ContentReplyService{
 	}
 	
 	//답변해줌 (vendor)
+	@Transactional
 	@Override
 	public int vendorCreate(ContentReplyVO vo) {
-		//벤더가 insert
-		return contentReplyMapper.insertVendorQA(vo);
+		int inserted = contentReplyMapper.insertVendorQA(vo);
+		if (inserted == 1) {
+			contentReplyMapper.updateReplyStatus(vo.getGno(), 1);
+		}
+		return inserted;
 	}
 	//
 	//업데이트
@@ -57,30 +61,31 @@ public class ContentReplyServiceImpl implements ContentReplyService{
 	public int deleteQA(ContentReplyVO vo) {
 		List<ContentReplyVO> detailList = contentReplyMapper.showDetail(vo.getCreply_id());
 		if (detailList == null || detailList.isEmpty()) {
-	        return 0; // 이미 삭제된 글이거나 존재하지 않는 경우
+	        return 0;
 	    }
-	    
-	    // 가져온 실제 데이터를 vo 객체에 채워줍니다.
+
 	    ContentReplyVO dbData = detailList.get(0);
+	    boolean isQuestionOwner = dbData.getUser_id() == vo.getUser_id();
+	    boolean isVendorOwner = dbData.getVendor_id() == vo.getUser_id();
+	    if (!isQuestionOwner && !isVendorOwner) {
+	        return 0;
+	    }
+
 	    vo.setVendor_id(dbData.getVendor_id());
 	    vo.setGno(dbData.getGno());
-	   
-		if(vo.getUser_id()!=vo.getVendor_id()) {
-			//user인경우에 
-				
-				if(contentReplyMapper.countVendorReplyByGno(vo.getGno())>0) {
-					//벤더가 답변해준 경우-> 벤더 게시물 삭제하기(매퍼 생성해야함) 
-					contentReplyMapper.deleteVendorReplyByGno(vo.getGno());
-				}
-				return contentReplyMapper.deleteReply(vo);
-				
-		}
-		else {
-			//vendor가 삭제한 경우에 
-			
-			 contentReplyMapper.updateReplyStatus(vo.getGno(), 0); // 0이면 답변 안 한 상태  
-				return contentReplyMapper.deleteReply(vo);
-			
+
+		if (isQuestionOwner && !isVendorOwner) {
+			int deleted = contentReplyMapper.deleteReply(vo);
+			if (deleted == 1 && contentReplyMapper.countVendorReplyByGno(vo.getGno()) > 0) {
+				contentReplyMapper.deleteVendorReplyByGno(vo.getGno());
+			}
+			return deleted;
+		} else {
+			int deleted = contentReplyMapper.deleteReply(vo);
+			if (deleted == 1) {
+				contentReplyMapper.updateReplyStatus(vo.getGno(), 0);
+			}
+			return deleted;
 		}
 	}
 
@@ -94,12 +99,6 @@ public class ContentReplyServiceImpl implements ContentReplyService{
 	@Override
 	public List<ContentReplyVO> showQAALL(int content_id) {
 		return contentReplyMapper.selectAllQA(content_id);
-	}
-	
-	//게시물 갯수 보여주기 
-	@Override
-	public int CountQA(int content_id) {
-		return CountQA(content_id);
 	}
 
 	@Override

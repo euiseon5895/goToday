@@ -1,17 +1,18 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>마이페이지 | GoToday</title>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body { 
 	font-family: 'Pretendard', sans-serif; 
 	background-color: #ffffff;
-	overflow: hidden;
+	overflow-x: clip;
 }
 
 .container {

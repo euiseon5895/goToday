@@ -1,0 +1,18 @@
+# External API Keys (copy to api.properties and fill in real values)
+
+# Toss Payments
+toss.payments.api-url=https://api.tosspayments.com/v1/payments
+toss.payments.secret-key=test_gsk_docs_OaPz8L5KdmQXkzRz3y47BMw6
+
+# Kakao OAuth 2.0
+kakao.rest-api-key=your_kakao_rest_api_key
+kakao.redirect-uri=http://localhost:8080/kakaoLogin
+
+# Naver OAuth 2.0
+naver.client-id=your_naver_client_id
+naver.client-secret=your_naver_client_secret
+naver.redirect-uri=http://localhost:8080/naverlogin
+
+# Ollama AI Chatbot (optional)
+ollama.url=http://localhost:11434/api/generate
+ollama.model=gemma3

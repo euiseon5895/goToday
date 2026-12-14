@@ -11,9 +11,7 @@
     <link rel="stylesheet" href="${pageContext.request.contextPath}/css/reserve_pay/payment.css">
 </head>
 <body>
-    <header class="header">
-        <jsp:include page="/WEB-INF/views/common/header.jsp" />
-    </header>
+    <jsp:include page="/WEB-INF/views/common/header.jsp" />
 
     <main class="main-wrapper">
         <div style="text-align: center; margin-bottom: 30px;">
@@ -24,9 +22,9 @@
             <h2 class="section-title">주문 정보</h2>
             <div class="card-box">
                 <ul class="receipt-list">
-                    <li class="receipt-item"><span>상품명</span> <strong>${contentVo.title}</strong></li>
-                    <li class="receipt-item"><span>예약 일정</span>${reservation.reserved_for_at} | ${reservation.time_zone} 타임</li>
-                    <li class="receipt-item"><span>장소</span>${contentVo.location}</li>
+                    <li class="receipt-item"><span>상품명</span> <strong><c:out value="${contentVo.title}" /></strong></li>
+                    <li class="receipt-item"><span>예약 일정</span><c:out value="${reservation.reserved_for_at}" /> | <c:out value="${reservation.time_zone}" /> 타임</li>
+                    <li class="receipt-item"><span>장소</span><c:out value="${contentVo.location}" /></li>
                     <hr style="border:0; border-top:1px solid #eee; margin:15px 0;">
                     <li class="receipt-item">
                         <span>선택 수량</span> 
@@ -48,15 +46,15 @@
                     </div>
                     <div class="form-group">
                         <label class="form-label">생년월일</label>
-                        <input type="text" name="receiver_birth" class="form-input" value="${receiver_info.birthday}" disabled>
+                        <input type="text" name="reserver_birth" class="form-input" value="<c:out value='${receiver_info.birthday}'/>" disabled>
                     </div>
                     <div class="form-group full">
                         <label class="form-label">이메일</label>
-                        <input type="text" name="receiver_email" class="form-input" value="${receiver_info.email}" placeholder="example@email.com">
+                        <input type="text" name="reserver_email" class="form-input" value="<c:out value='${receiver_info.email}'/>" placeholder="example@email.com" disabled>
                     </div>
                     <div class="form-group full">
                         <label class="form-label">휴대폰 번호</label>
-                        <input type="text" name="receiver_phone" class="form-input" value="${receiver_info.phone_number}" placeholder="010-0000-0000">
+                        <input type="text" name="reserver_phone" class="form-input" value="<c:out value='${receiver_info.phone_number}'/>" placeholder="010-0000-0000" disabled>
                     </div>
                 </div>
                 <p class="info-text">

@@ -31,13 +31,13 @@ public class ReplyController {
 	
 	@GetMapping("/reply/view")
 	public String view(Model model, ReplyVO vo, HttpServletRequest request, RedirectAttributes ra) {
-		HttpSession sess = request.getSession();
-		UserVO login = (UserVO)sess.getAttribute("loginSess");
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
 		
 		ReplyVO reply = service.detail(vo);
 		
 		if(reply == null) {
-			model.addAttribute("msg", "해당 게시글이 존재하지 않습니다..");
+			model.addAttribute("msg", "해당 게시글이 존재하지 않습니다.");
 			model.addAttribute("cmd", "back");
 			return "common/return";
 		}
@@ -46,18 +46,16 @@ public class ReplyController {
 			return "redirect:/member/login";
 	    }
 		
-		boolean isAdmin = !login.getEmail().contains("@");
+		boolean isAdmin = login.getAdmin() == 1;
 		
-		if(reply.getWriter()==1) {
-			
-		} else if(!isAdmin && reply.getWriter() != login.getUser_id()) {
+		if(reply.getWriter() != 1 && !isAdmin && reply.getWriter() != login.getUser_id()) {
 			model.addAttribute("msg", "본인 게시글만 열람할 수 있습니다.");
 			model.addAttribute("cmd", "back");
 			return "common/return";
 		}
 		
 		model.addAttribute("Admin", isAdmin);
-		model.addAttribute("vo", service.detail(vo));
+		model.addAttribute("vo", reply);
 		model.addAttribute("login", login);
 		
 		// 관리자 답변 존재 여부
@@ -69,19 +67,19 @@ public class ReplyController {
 	
 	@PostMapping("/reply/insert")
 	public String insert(Model model, HttpServletRequest request, ReplyVO vo, RedirectAttributes ra) {
-		HttpSession sess = request.getSession();
-		UserVO login = (UserVO)sess.getAttribute("loginSess");
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
 		if (login == null) {
 			ra.addFlashAttribute("msg", "로그인이 필요합니다.");
 			return "redirect:/member/login";
 	    }
 		vo.setWriter(login.getUser_id());
 		
-		boolean isAdmin = !login.getEmail().contains("@");
-		String isIframe = request.getParameter("isIframe");
+		boolean isAdmin = login.getAdmin() == 1;
+		String isIframe = sanitizeIframe(request.getParameter("isIframe"));
 		
 		if(isAdmin) {
-			vo.setReply_status(0); // 명시적으로
+			vo.setReply_status(0);
 			vo.setAdmin_id(login.getUser_id());
 			int r = service.adminCreate(vo);
 			if (r > 0) {
@@ -108,15 +106,23 @@ public class ReplyController {
 	}
 	
 	@GetMapping("/reply/reply")
-	public String reply(Model model, ReplyVO vo, HttpServletRequest request) {
-		HttpSession sess = request.getSession();
-		UserVO login = (UserVO)sess.getAttribute("loginSess");
-		if(login.getEmail().contains("@")) {
-			String isIframe = request.getParameter("isIframe");
+	public String reply(Model model, ReplyVO vo, HttpServletRequest request, RedirectAttributes ra) {
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
+		String isIframe = sanitizeIframe(request.getParameter("isIframe"));
+		if (login == null) {
+			ra.addFlashAttribute("msg", "로그인이 필요합니다.");
+			return "redirect:/member/login";
+		}
+		if (login.getAdmin() != 1) {
 			return "redirect:/reply/index?isIframe=" + isIframe;
 		}
-		String isIframe = request.getParameter("isIframe");
 		ReplyVO origin = service.detail(vo);
+		if (origin == null) {
+			model.addAttribute("msg", "해당 게시글이 존재하지 않습니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
 		ReplyVO replyVo = new ReplyVO();
 		replyVo.setGno(origin.getReply_id());
 		replyVo.setWriter(login.getUser_id());
@@ -129,53 +135,86 @@ public class ReplyController {
 	
 	@PostMapping("/reply/reply")
 	public String replyProcess(Model model, HttpServletRequest request, ReplyVO vo) {
-		HttpSession sess = request.getSession();
-		UserVO login = (UserVO)sess.getAttribute("loginSess");
-		String isIframe = request.getParameter("isIframe");
-		if(!login.getEmail().contains("@")) {
-			vo.setReply_status(1); // 명시적으로
-			vo.setWriter(login.getUser_id());
-			vo.setAdmin_id(login.getUser_id());
-			vo.setReply_status(1);
-			int r = service.adminCreate(vo);
-			if (r > 0) {
-				model.addAttribute("cmd", "move");
-				model.addAttribute("msg", "정상적으로 등록되었습니다.");
-				model.addAttribute("url", "index?isIframe=" + isIframe);
-			} else {
-				model.addAttribute("cmd", "back");
-				model.addAttribute("msg", "등록 오류");
-			}
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
+		String isIframe = sanitizeIframe(request.getParameter("isIframe"));
+		if (login == null || login.getAdmin() != 1) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "관리자만 답변을 등록할 수 있습니다.");
+			return "common/return";
+		}
+		vo.setReply_status(1);
+		vo.setWriter(login.getUser_id());
+		vo.setAdmin_id(login.getUser_id());
+		int r = service.adminCreate(vo);
+		if (r > 0) {
+			model.addAttribute("cmd", "move");
+			model.addAttribute("msg", "정상적으로 등록되었습니다.");
+			model.addAttribute("url", "index?isIframe=" + isIframe);
+		} else {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "등록 오류");
 		}
 		return "common/return";
 	}
-	@GetMapping("/reply/delete")
+
+	@PostMapping("/reply/delete")
 	public String delete(Model model, HttpServletRequest request, ReplyVO vo) {
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
+		if (login == null) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "로그인이 필요합니다.");
+			return "common/return";
+		}
+		ReplyVO target = service.detail(vo);
+		if (target == null) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "해당 게시글이 존재하지 않습니다.");
+			return "common/return";
+		}
+		boolean isAdmin = login.getAdmin() == 1;
+		if (!isAdmin && target.getWriter() != login.getUser_id()) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "삭제 권한이 없습니다.");
+			return "common/return";
+		}
 		int r = service.delete(vo.getReply_id());
-		String isIframe = request.getParameter("isIframe");
+		String isIframe = sanitizeIframe(request.getParameter("isIframe"));
 		if (r > 0) {
 			model.addAttribute("cmd", "move");
 			model.addAttribute("msg", "정상적으로 삭제되었습니다.");
 			model.addAttribute("url", "index?isIframe=" + isIframe);
 		} else {
 			model.addAttribute("cmd", "back");
-			model.addAttribute("msg", "등록 오류");
+			model.addAttribute("msg", "삭제 오류");
 		}
 		return "common/return";
 	}
 	
-	@GetMapping("/reply/deleteAdminOnly")
+	@PostMapping("/reply/deleteAdminOnly")
 	public String deleteAdminOnly(Model model, HttpServletRequest request, ReplyVO vo) {
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
+		if (login == null || login.getAdmin() != 1) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "관리자만 답변을 삭제할 수 있습니다.");
+			return "common/return";
+		}
 		int r = service.deleteAdminOnly(vo.getReply_id());
-		String isIframe = request.getParameter("isIframe");
+		String isIframe = sanitizeIframe(request.getParameter("isIframe"));
 		if (r > 0) {
 			model.addAttribute("cmd", "move");
 			model.addAttribute("msg", "정상적으로 삭제되었습니다.");
 			model.addAttribute("url", "index?isIframe=" + isIframe);
 		} else {
 			model.addAttribute("cmd", "back");
-			model.addAttribute("msg", "등록 오류");
+			model.addAttribute("msg", "삭제 오류");
 		}
 		return "common/return";
+	}
+
+	private String sanitizeIframe(String isIframe) {
+		return "true".equals(isIframe) ? "true" : "false";
 	}
 }

@@ -2,6 +2,7 @@ package kr.co.gotoday.reservation;
 
 import java.io.BufferedReader;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
@@ -40,7 +41,11 @@ public class ReservationController {
 	ReservationService reservationService;
 	@Autowired
 	ContentService contentService;
+	@Autowired
+	TossPaymentClient tossPaymentClient;
 	
+	private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+	private static final int MAX_TICKETS_PER_RESERVATION = 10;
 	private static final Logger log =
 	        LoggerFactory.getLogger(ReservationController.class);
 
@@ -50,48 +55,70 @@ public class ReservationController {
 	@ResponseBody
 	public ResponseEntity<String> selectSchedule(HttpSession session, ReservationDTO dto) {
 		log.info("===== [selectSchedule] dto = {}", dto);
-		// 필수 값 검증
-		if (dto.getReserved_for_at() == null || dto.getReserved_for_at().isEmpty()
-				|| dto.getTime_zone() == null || dto.getTime_zone().isEmpty()
-				|| dto.getContent_id() == 0 || dto.getSchedule_id() == 0) {
+		if (dto.getSchedule_id() == 0) {
 			return ResponseEntity.ok("날짜 및 시간 정보가 누락 되었습니다.");
 		}
-		
-		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-		LocalDateTime NOW = LocalDateTime.now();
 
-		String[] times = dto.getTime_zone().replace(" ", "").split("[~-]");
-	    String startTimeStr = times[0];
-	    String endTimeStr   = "";
-	    if (times.length > 1 && !times[1].isBlank()) {
-	        endTimeStr = times[1];
-	    }
-	    
-	    LocalDateTime startTime = LocalDateTime.parse(
-	            dto.getReserved_for_at() + " " + startTimeStr, formatter);
-	    LocalDateTime endTime = LocalDateTime.parse(
-	            dto.getReserved_for_at() + " " + endTimeStr, formatter);
-		
-	    boolean isAllDayType =
-	            dto.getContent_time() != null &&
-	            endTimeStr.equals(dto.getContent_time().replace(" ", "").split("[~-]")[1]) &&
-	            startTimeStr.equals(dto.getContent_time().replace(" ", "").split("[~-]")[0]);
-		
-	    if (isAllDayType) {
-	    	if (NOW.isAfter(endTime)) {
-	            return ResponseEntity.ok("이미 운영 시간이 종료된 전시입니다.");
-	        }
+		ContentScheduleVO dbSchedule = reservationService.findCurrentTickets(dto.getSchedule_id());
+		if (dbSchedule == null || (dto.getContent_id() != 0 && dbSchedule.getContent_id() != dto.getContent_id())) {
+			return ResponseEntity.ok("존재하지 않는 일정입니다.");
+		}
+		if (dbSchedule.getCurrent_ticket() <= 0) {
+			return ResponseEntity.ok("잔여 티켓이 없습니다.");
+		}
+		ContentVO contentVO = contentService.getDetailContents(dbSchedule.getContent_id(), null);
+		if (contentVO == null) {
+			return ResponseEntity.ok("예매 가능한 콘텐츠가 아닙니다.");
+		}
+
+		String scheduledDate = dbSchedule.getScheduled_at();
+		String timeZone = dbSchedule.getTime_zone();
+		if (scheduledDate == null || scheduledDate.isEmpty() || timeZone == null || timeZone.isEmpty()) {
+			return ResponseEntity.ok("날짜 및 시간 정보가 누락 되었습니다.");
+		}
+
+		DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+		LocalDateTime NOW = LocalDateTime.now(KST);
+
+		String[] times = timeZone.replace(" ", "").split("[~-]");
+		if (times.length < 2 || times[0].isBlank() || times[1].isBlank()) {
+			return ResponseEntity.ok("시간 형식이 올바르지 않습니다.");
+		}
+		String startTimeStr = times[0];
+		String endTimeStr = times[1];
+
+		LocalDateTime startTime;
+		LocalDateTime endTime;
+		try {
+			startTime = LocalDateTime.parse(scheduledDate + " " + startTimeStr, formatter);
+			endTime = LocalDateTime.parse(scheduledDate + " " + endTimeStr, formatter);
+		} catch (Exception e) {
+			return ResponseEntity.ok("날짜 또는 시간 형식이 올바르지 않습니다.");
+		}
+
+		boolean isAllDayType = false;
+		if (contentVO.getContent_time() != null) {
+			String[] contentTimes = contentVO.getContent_time().replace(" ", "").split("[~-]");
+			if (contentTimes.length >= 2) {
+				isAllDayType = startTimeStr.equals(contentTimes[0]) && endTimeStr.equals(contentTimes[1]);
+			}
+		}
+
+		if (isAllDayType) {
+			if (NOW.isAfter(endTime)) {
+				return ResponseEntity.ok("이미 운영 시간이 종료된 전시입니다.");
+			}
 		} else {
 			if (NOW.isAfter(startTime) || NOW.isEqual(startTime)) {
-	            return ResponseEntity.ok("지난 회차는 선택하실 수 없습니다.");
-	        }
+				return ResponseEntity.ok("지난 회차는 선택하실 수 없습니다.");
+			}
 		}
 
 		ReservationDTO reservation = new ReservationDTO();
-		reservation.setReserved_for_at(dto.getReserved_for_at());
-		reservation.setTime_zone(dto.getTime_zone());
-		reservation.setContent_id(dto.getContent_id());
-		reservation.setSchedule_id(dto.getSchedule_id());
+		reservation.setReserved_for_at(scheduledDate);
+		reservation.setTime_zone(timeZone);
+		reservation.setContent_id(dbSchedule.getContent_id());
+		reservation.setSchedule_id(dbSchedule.getSchedule_id());
 
 		session.setAttribute("schedule", reservation);
 		return ResponseEntity.ok("OK");
@@ -109,7 +136,7 @@ public class ReservationController {
 		}
 		 
 		UserVO userVO = (UserVO) session.getAttribute("loginSess");
-		if(userVO.getRole() != 0 || !userVO.getEmail().contains("@")) {
+		if (userVO == null || userVO.getRole() != 0 || userVO.getAdmin() == 1) {
 			model.addAttribute("cmd", "back");
 			model.addAttribute("msg", "일반 사용자만 예약이 가능합니다.");
 			return "common/return";
@@ -127,19 +154,37 @@ public class ReservationController {
 
 	@PostMapping("/reserve/quantity.do")
 	public String selectQuantity(HttpSession session, ReservationDTO dto, Model model) {
-		
+		UserVO userVO = (UserVO) session.getAttribute("loginSess");
+		if (userVO == null || userVO.getRole() != 0 || userVO.getAdmin() == 1) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "일반 사용자만 예약이 가능합니다.");
+			return "common/return";
+		}
 		ReservationDTO reservation = (ReservationDTO) session.getAttribute("schedule");
 		if (reservation == null) {
 			model.addAttribute("cmd", "back");
 			model.addAttribute("msg", "예약정보가 누락되었습니다.");
 			return "common/return";
 		}
-		reservation.setAdult_qty(dto.getAdult_qty());
-		reservation.setTeen_qty(dto.getTeen_qty());
-		reservation.setChild_qty(dto.getChild_qty());
+		int adult = dto.getAdult_qty();
+		int teen = dto.getTeen_qty();
+		int child = dto.getChild_qty();
+		int totalQty = adult + teen + child;
+		if (adult < 0 || teen < 0 || child < 0 || totalQty < 1 || totalQty > MAX_TICKETS_PER_RESERVATION) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "예매 수량은 1매 이상 최대 10매까지 선택 가능합니다.");
+			return "common/return";
+		}
+		reservation.setAdult_qty(adult);
+		reservation.setTeen_qty(teen);
+		reservation.setChild_qty(child);
 
-		UserVO userVO = (UserVO) session.getAttribute("loginSess");
 		ContentVO contentVO = contentService.getDetailContents(reservation.getContent_id(), userVO.getUser_id());
+		if (contentVO == null) {
+			model.addAttribute("cmd", "back");
+			model.addAttribute("msg", "콘텐츠 정보를 찾을 수 없습니다.");
+			return "common/return";
+		}
 
 		int total_price = reservationService.calculate(reservation, contentVO);
 		reservation.setTotal_price(total_price);
@@ -184,7 +229,7 @@ public class ReservationController {
 		ContentVO contentVO = contentService.getDetailContents(reservation.getContent_id(), userVO.getUser_id());
 		model.addAttribute("contentVo",contentVO);
 
-		if(userVO.getRole() != 0 || !userVO.getEmail().contains("@")) {
+		if (userVO == null || userVO.getRole() != 0 || userVO.getAdmin() == 1) {
 			model.addAttribute("cmd", "back");
 			model.addAttribute("msg", "일반 사용자만 예약이 가능합니다.");
 			return "common/return";
@@ -229,6 +274,18 @@ public class ReservationController {
 
 			// 예약자 설정
 			UserVO userVO = (UserVO) session.getAttribute("loginSess");
+			if (userVO == null || userVO.getRole() != 0 || userVO.getAdmin() == 1) {
+				result.put("success", false);
+				result.put("msg", "일반 사용자만 예약이 가능합니다.");
+				return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(result);
+			}
+			int totalQty = reservation.getAdult_qty() + reservation.getTeen_qty() + reservation.getChild_qty();
+			if (reservation.getAdult_qty() < 0 || reservation.getTeen_qty() < 0 || reservation.getChild_qty() < 0
+					|| totalQty < 1 || totalQty > MAX_TICKETS_PER_RESERVATION || reservation.getTotal_price() < 0) {
+				result.put("success", false);
+				result.put("msg", "유효하지 않은 예매 수량 또는 금액입니다.");
+				return ResponseEntity.badRequest().body(result);
+			}
 			reservationVO.setUser_id(userVO.getUser_id());
 
 			// 서비스에서 DTO → VO 변환 : 이때 예약 상태 PENDING으로 변경,
@@ -284,7 +341,7 @@ public class ReservationController {
 		        return ResponseEntity.status(500).body(result);
 		    } else {
 		        result.put("success", false);
-		        result.put("msg", "서버 오류: " + e.getMessage());
+		        result.put("msg", "예약 처리 중 오류가 발생했습니다.");
 		        return ResponseEntity.status(500).body(result);
 		    }
 		}
@@ -361,16 +418,23 @@ public class ReservationController {
 			return ResponseEntity.badRequest().body(response);
 		}
 
-		// 2. 세션에서 임시 예약 정보 확인
+		// 2. 세션에서 로그인 및 임시 예약 정보 확인
+		UserVO loginUser = (UserVO) session.getAttribute("loginSess");
 		ReservationVO reservationVO = (ReservationVO) session.getAttribute("pendingReservation");
-		if (reservationVO == null) {
+		TossInputDTO sessionPayment = (TossInputDTO) session.getAttribute("paymentDTO");
+		if (loginUser == null || reservationVO == null || sessionPayment == null) {
 			response.put("success", false);
 			response.put("msg", "예약 정보가 없습니다.");
 			return ResponseEntity.badRequest().body(response);
 		}
+		if (orderId == null || !orderId.equals(sessionPayment.getOrderId())) {
+			response.put("success", false);
+			response.put("msg", "주문 정보가 일치하지 않습니다.");
+			return ResponseEntity.badRequest().body(response);
+		}
 
 		// 3. 금액 검증
-		if (reservationVO.getTotal_price() != amount) {
+		if (reservationVO.getTotal_price() != amount || amount < 0) {
 			response.put("success", false);
 			response.put("msg", "결제 금액이 일치하지 않습니다.");
 			return ResponseEntity.badRequest().body(response);
@@ -396,7 +460,7 @@ public class ReservationController {
 		} catch (RuntimeException e) {
 			e.printStackTrace();
 			response.put("success", false);
-			response.put("msg", e.getMessage());
+			response.put("msg", "결제 승인 처리 중 오류가 발생했습니다.");
 			return ResponseEntity.status(500).body(response);
 		}
 	}
@@ -429,8 +493,14 @@ public class ReservationController {
 			log.info("[WEBHOOK] orderId={},status={}", 
 					order_key, status);
 			
-			//상태가 DONE 상태면 DB도 입금 완료 처리
+			// 상태가 DONE이면 토스 API로 실제 결제 완료 여부를 재검증한 뒤 DB 반영
 			if ("DONE".equals(status)) {
+				if (!tossPaymentClient.verifyOrderDoneWithToss(order_key)) {
+					log.warn("[WEBHOOK 검증 실패] orderId={}", order_key);
+					response.put("success", false);
+					response.put("message", "결제 상태 검증 실패");
+					return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+				}
 				reservationService.updatePaymentStatus(order_key);
 			}
 			
@@ -447,22 +517,23 @@ public class ReservationController {
 		}
 	}
 	
-	@PostMapping("/ticket/{reservation_id}")
-    public ReservationVO onlineTicket(@PathVariable Integer reservation_id) {
-        return reservationService.findByReservationId(reservation_id);
-    }
     @GetMapping("/ticket/{reservation_id}")
     public String showTicket(@PathVariable("reservation_id") Integer reservation_id, HttpSession sess,Model model) {
         UserVO userVO= (UserVO) sess.getAttribute("loginSess");
         if(userVO== null || reservation_id==null) {
         	model.addAttribute("msg","로그인이 필요합니다.");
         	 model.addAttribute("cmd", "back");
-        	return "redirect:/member/login"; // null 반환 대신 로그인 페이지로 유도
+        	return "redirect:/member/login";
         }
         ReservationVO reservationVO =reservationService.findByReservationId(reservation_id); 
         if(reservationVO==null) {
             model.addAttribute("msg","존재하지 않는 예약입니다");
             model.addAttribute("cmd","back");
+            return "common/return";
+        }
+        if (reservationVO.getUser_id() != userVO.getUser_id() && userVO.getAdmin() != 1) {
+            model.addAttribute("msg", "본인의 티켓만 조회할 수 있습니다.");
+            model.addAttribute("cmd", "back");
             return "common/return";
         }
         

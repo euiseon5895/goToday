@@ -1,20 +1,34 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
 pageEncoding="UTF-8"%> <%@ taglib prefix="c"
 uri="http://java.sun.com/jsp/jstl/core"%>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
 <style>
     :root {
-        --main-color: #4dc3ff;
+        --main-color: #0077b6;
+        --main-color-hover: #005f92;
     }
     * {
         margin: 0;
         padding: 0;
         box-sizing: border-box;
     }
-    body {
-        font-family: "Pretendard", sans-serif;
-        overflow-x: hidden;
+    html, body {
+        font-family: "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+        overflow-x: clip;
+    }
+    :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+        outline: 2px solid var(--main-color);
+        outline-offset: 2px;
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+        }
     }
     a {
         text-decoration: none;

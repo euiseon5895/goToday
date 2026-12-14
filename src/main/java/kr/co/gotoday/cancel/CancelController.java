@@ -3,12 +3,17 @@ package kr.co.gotoday.cancel;
 import java.util.HashMap;
 import java.util.Map;
 
+import javax.servlet.http.HttpSession;
+
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody; // ★ 이거 필수!
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseBody;
+
+import kr.co.gotoday.user.UserVO;
 
 @Controller
 public class CancelController {
@@ -18,41 +23,55 @@ public class CancelController {
 
     @PostMapping("/payment/cancel.do")
     @ResponseBody
-    // @RequestParam 대신 @RequestBody Map<String, Object> params 사용
-    public ResponseEntity<Map<String, Object>> cancelPayment(@RequestBody Map<String, Object> params) {
-        
+    public ResponseEntity<Map<String, Object>> cancelPayment(@RequestBody Map<String, Object> params, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
+        UserVO login = (UserVO) session.getAttribute("loginSess");
+        if (login == null) {
+            result.put("success", false);
+            result.put("msg", "로그인이 필요합니다.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(result);
+        }
 
         try {
-            //JSON 맵에서 하나씩 꺼내기
             String orderId = (String) params.get("orderId");
             String reason = (String) params.get("reason");
-
-            // 기본값 처리 (reason이 없을 경우)
+            if (orderId == null || orderId.trim().isEmpty()) {
+                result.put("success", false);
+                result.put("msg", "주문 정보가 누락되었습니다.");
+                return ResponseEntity.badRequest().body(result);
+            }
             if (reason == null || reason.trim().isEmpty()) {
                 reason = "단순 변심";
             }
 
-            // 서비스 호출
-            cancelService.cancelPayment(orderId, reason);
-            
+            cancelService.cancelPayment(orderId, reason, login.getUser_id());
+
             result.put("success", true);
             result.put("msg", "결제가 정상적으로 취소되었습니다.");
             return ResponseEntity.ok(result);
 
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            result.put("success", false);
+            result.put("msg", e.getMessage());
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             e.printStackTrace();
             result.put("success", false);
-            result.put("msg", "취소 실패: " + e.getMessage());
+            result.put("msg", "취소 처리 중 오류가 발생했습니다.");
             return ResponseEntity.ok(result);
         }
     }
-    
+
     @PostMapping("/payment/account/refund.do")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> refundPayment(@RequestBody Map<String, Object> params) {
-        
+    public ResponseEntity<Map<String, Object>> refundPayment(@RequestBody Map<String, Object> params, HttpSession session) {
         Map<String, Object> result = new HashMap<>();
+        UserVO login = (UserVO) session.getAttribute("loginSess");
+        if (login == null) {
+            result.put("success", false);
+            result.put("msg", "로그인이 필요합니다.");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(result);
+        }
 
         try {
             String orderId = (String) params.get("orderId");
@@ -60,26 +79,38 @@ public class CancelController {
             String bank = (String) params.get("bank");
             String accountNumber = (String) params.get("accountNumber");
             String holderName = (String) params.get("holderName");
-            
+
+            if (orderId == null || orderId.trim().isEmpty()) {
+                result.put("success", false);
+                result.put("msg", "주문 정보가 누락되었습니다.");
+                return ResponseEntity.badRequest().body(result);
+            }
             if (reason == null || reason.trim().isEmpty()) {
                 reason = "단순 변심";
             }
-            
-            if (bank == null || accountNumber == null || holderName == null ) {
-            	result.put("msg", "환불 계좌 정보가 누락되었습니다.");
-            	return ResponseEntity.badRequest().body(result);
+            if (bank == null || bank.trim().isEmpty()
+                    || accountNumber == null || accountNumber.trim().isEmpty()
+                    || holderName == null || holderName.trim().isEmpty()) {
+                result.put("success", false);
+                result.put("msg", "환불 계좌 정보가 누락되었습니다.");
+                return ResponseEntity.badRequest().body(result);
             }
+
             RefundReceiveAccountDTO refundReceiveAccount = new RefundReceiveAccountDTO(bank, accountNumber, holderName);
-            cancelService.refundPayment(orderId, reason, refundReceiveAccount);
-            
+            cancelService.refundPayment(orderId, reason, refundReceiveAccount, login.getUser_id());
+
             result.put("success", true);
             result.put("msg", "결제가 정상적으로 취소되었습니다.");
             return ResponseEntity.ok(result);
 
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            result.put("success", false);
+            result.put("msg", e.getMessage());
+            return ResponseEntity.ok(result);
         } catch (Exception e) {
             e.printStackTrace();
             result.put("success", false);
-            result.put("msg", "취소 실패: " + e.getMessage());
+            result.put("msg", "환불 처리 중 오류가 발생했습니다.");
             return ResponseEntity.ok(result);
         }
     }
