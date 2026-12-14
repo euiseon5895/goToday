@@ -92,4 +92,14 @@ local.properties
 # Spring Boot Tooling
 .sts4-cache/
 
+# Local HTML Portfolio Deck
+/portfolio/
+
+# Python RAG Service
+rag-service/.venv/
+rag-service/__pycache__/
+rag-service/chroma_db/
+*.pyc
+
 # End of https://www.toptal.com/developers/gitignore/api/eclipse
+
