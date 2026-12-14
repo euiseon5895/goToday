@@ -9,8 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import kr.co.gotoday.reservation.ReservationServiceImpl;
-
 @Service
 public class ReviewServiceImpl implements ReviewService{
 
@@ -18,7 +16,7 @@ public class ReviewServiceImpl implements ReviewService{
 	ReviewMapper reviewMapper;
 	
 	private static final Logger log =
-	        LoggerFactory.getLogger(ReservationServiceImpl.class);
+	        LoggerFactory.getLogger(ReviewServiceImpl.class);
 	
 	@Override
 	public void createReview(ReviewVO reviewVO) {
@@ -91,19 +89,28 @@ public class ReviewServiceImpl implements ReviewService{
 	public Map<String, Object> getRatingSummary(int content_id) {
 		Map<String, Object> row = reviewMapper.findAvgRatingByStar(content_id);
 		
-		if (row == null) {
-		    row = new HashMap<>();
-		}
 	    Map<String, Object> result = new HashMap<>();
-	    result.put("totalReviews", ((Number) row.get("total_reviews")).intValue());
-	    result.put("avgRating", ((Number) row.get("avg_rating")).doubleValue());
+	    result.put("totalReviews", toInt(row, "total_reviews"));
+	    result.put("avgRating", toDouble(row, "avg_rating"));
 
-	    result.put("rating_5", ((Number) row.get("rating_5")).intValue());
-	    result.put("rating_4", ((Number) row.get("rating_4")).intValue());
-	    result.put("rating_3", ((Number) row.get("rating_3")).intValue());
-	    result.put("rating_2", ((Number) row.get("rating_2")).intValue());
-	    result.put("rating_1", ((Number) row.get("rating_1")).intValue());
+	    result.put("rating_5", toInt(row, "rating_5"));
+	    result.put("rating_4", toInt(row, "rating_4"));
+	    result.put("rating_3", toInt(row, "rating_3"));
+	    result.put("rating_2", toInt(row, "rating_2"));
+	    result.put("rating_1", toInt(row, "rating_1"));
 	    return result;
+	}
+
+	private int toInt(Map<String, Object> row, String key) {
+		if (row == null) return 0;
+		Object val = row.get(key);
+		return (val instanceof Number) ? ((Number) val).intValue() : 0;
+	}
+
+	private double toDouble(Map<String, Object> row, String key) {
+		if (row == null) return 0.0;
+		Object val = row.get(key);
+		return (val instanceof Number) ? ((Number) val).doubleValue() : 0.0;
 	}
 
 	@Override

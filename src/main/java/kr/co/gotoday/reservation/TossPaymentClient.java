@@ -52,6 +52,8 @@ private static final Logger log = LoggerFactory.getLogger(TossPaymentClient.clas
 			// HTTP 연결 설정
 			URL url = new URL(apiUrl + endpoint);
 			connection = (HttpURLConnection) url.openConnection();
+			connection.setConnectTimeout(5000);
+			connection.setReadTimeout(10000);
 			connection.setRequestProperty("Authorization", getAuthorizationHeader());
 			connection.setRequestProperty("Content-Type", "application/json");
 			connection.setRequestMethod("POST");
@@ -68,6 +70,9 @@ private static final Logger log = LoggerFactory.getLogger(TossPaymentClient.clas
 
 			responseStream = isSuccess ? 
 					connection.getInputStream() : connection.getErrorStream();
+			if (responseStream == null) {
+				throw new RuntimeException("토스 API 응답 본문이 비어 있습니다. status=" + responseCode);
+			}
 			reader = new InputStreamReader(responseStream, StandardCharsets.UTF_8);
 
 			JSONParser parser = new JSONParser();
@@ -133,6 +138,36 @@ private static final Logger log = LoggerFactory.getLogger(TossPaymentClient.clas
 		return paymentVO;
 	}
 	
+	public boolean verifyOrderDoneWithToss(String orderId) {
+		if (orderId == null || orderId.trim().isEmpty()) {
+			return false;
+		}
+		HttpURLConnection connection = null;
+		try {
+			URL url = new URL(apiUrl + "/orders/" + java.net.URLEncoder.encode(orderId, "UTF-8"));
+			connection = (HttpURLConnection) url.openConnection();
+			connection.setConnectTimeout(5000);
+			connection.setReadTimeout(10000);
+			connection.setRequestProperty("Authorization", getAuthorizationHeader());
+			connection.setRequestMethod("GET");
+
+			if (connection.getResponseCode() != 200) {
+				return false;
+			}
+			try (InputStream is = connection.getInputStream();
+				 Reader reader = new InputStreamReader(is, StandardCharsets.UTF_8)) {
+				JSONObject tossResponse = (JSONObject) new JSONParser().parse(reader);
+				return "DONE".equals(tossResponse.get("status"))
+						&& orderId.equals(tossResponse.get("orderId"));
+			}
+		} catch (Exception e) {
+			log.error("[토스 주문 상태 조회 실패] orderId={}", orderId, e);
+			return false;
+		} finally {
+			if (connection != null) connection.disconnect();
+		}
+	}
+
 	//결제 취소
 	public void cancelPayment(String paymentKey, String cancelReason) {
 		// 요청 데이터 생성

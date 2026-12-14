@@ -3,7 +3,7 @@
 <mapper namespace="kr.co.gotoday.cancel.CancelMapper">
 
     <select id="findPaymentByOrderId" resultType="kr.co.gotoday.payment.PaymentVO">
-        SELECT * FROM payment WHERE order_key = #{orderId}
+        SELECT * FROM payment WHERE order_key = #{orderId} FOR UPDATE
     </select>
 
     <select id="findReservationByReservationId" resultType="kr.co.gotoday.reservation.ReservationVO">
@@ -28,7 +28,7 @@
 
     <update id="increaseTicketStock">
         UPDATE content_schedule
-        SET current_ticket = current_ticket + #{count}
+        SET current_ticket = LEAST(current_ticket + #{count}, total_ticket)
         WHERE schedule_id = #{scheduleId}
     </update>
 

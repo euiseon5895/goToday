@@ -83,10 +83,7 @@
 		title=#{title},
 		body=#{body},
 		update_at=NOW(),
-		<if test="file_path != null">
-		file_path=#{file_path},
-		</if>
-		reply_status=#{reply_status}
+		file_path=#{file_path}
 	</set>
 	WHERE content_id= #{content_id}
 		AND user_id=#{user_id} 
@@ -104,7 +101,7 @@
 </select>
 
 <!--  상세보기 gno같은 경우 selectGNO로 서비스단에서 사용하기 -->
-<select id="showDetail" parameterType="int">
+<select id="showDetail" parameterType="int" resultType="kr.co.gotoday.contentReply.ContentReplyVO">
 	SELECT *
 	FROM content_reply
 	WHERE gno = (SELECT gno FROM content_reply WHERE creply_id = #{creply_id})
@@ -112,14 +109,14 @@
 </select>
 
 <!-- 유저별 게시물 조회 -->
-<select id="selectQAByID" parameterType="int">
+<select id="selectQAByID" parameterType="int" resultType="kr.co.gotoday.contentReply.ContentReplyVO">
 	SELECT *
 	FROM content_reply
 	WHERE user_id=#{user_id}
 </select>
 
 <!--  전체 게시물 조회  -->
-<select id="selectAllQA" parameterType="int">
+<select id="selectAllQA" parameterType="int" resultType="kr.co.gotoday.contentReply.ContentReplyVO">
 	SELECT *
 	FROM content_reply
 	WHERE content_id = #{content_id}
@@ -151,7 +148,7 @@
       AND ono > 0
 </select>
 
-<select id="selectGno" parameterType="int">
+<select id="selectGno" parameterType="int" resultType="int">
 	SELECT gno 
 	FROM content_reply 
 	WHERE creply_id = #{creply_id}

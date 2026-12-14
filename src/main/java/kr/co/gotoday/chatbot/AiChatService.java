@@ -6,9 +6,12 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -29,8 +32,12 @@ public class AiChatService {
     @Autowired private CalendarService calendarService;
     @Autowired private ContentService contentService;
 
-    private final String OLLAMA_URL = "http://localhost:11434/api/generate";
-    private final String MODEL_NAME = "gemma3"; 
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    @Value("${ollama.url:http://localhost:11434/api/generate}")
+    private String ollamaUrl;
+    @Value("${ollama.model:gemma3}")
+    private String modelName; 
 
     public String processUserRequest(String userMsg, int userId) {
         
@@ -75,10 +82,10 @@ public class AiChatService {
             return searchContent(aiResponse);
             
         } else if (aiResponse.contains("CMD:LINK_GUIDE")) {
-            return "예약 및 취소는 마이페이지에서 가능합니다.<br><a href='/gotoday/mypage/main'>[마이페이지 바로가기]</a>";
+            return "예약 및 취소는 마이페이지에서 가능합니다.<br><a href='/mypage/main'>[마이페이지 바로가기]</a>";
             
         } else {
-            return "정확한 안내를 위해 1:1 문의를 이용해주세요.<br><a href='/gotoday/mypage/reply_list'>[1:1 문의 바로가기]</a>";
+            return "정확한 안내를 위해 1:1 문의를 이용해주세요.<br><a href='/mypage/reply_list'>[1:1 문의 바로가기]</a>";
         }
     }
 
@@ -102,7 +109,7 @@ public class AiChatService {
             List<MainContentViewDTO> resultList = contentService.getSearchList(searchDTO);
             
             if (resultList == null || resultList.isEmpty()) {
-                return "'" + keyword + "'에 대한 검색 결과가 없습니다.";
+                return "'" + escapeHtml(keyword) + "'에 대한 검색 결과가 없습니다.";
             }
             
             // 3. 결과 메시지 생성
@@ -110,9 +117,8 @@ public class AiChatService {
             sb.append("총 ").append(resultList.size()).append("건이 검색되었습니다.<br>");
             
             for (MainContentViewDTO dto : resultList) {
-                // MainContentViewDTO의 필드를 사용 (content_id, title 등)
-                sb.append("- <a href='/gotoday/detail/").append(dto.getContent_id()).append("' target='_blank'>")
-                  .append("<b>").append(dto.getTitle()).append("</b>")
+                sb.append("- <a href='/detail/").append(dto.getContent_id()).append("' target='_blank'>")
+                  .append("<b>").append(escapeHtml(dto.getTitle())).append("</b>")
                   .append("</a><br>");
             }
             sb.append("<br>제목을 클릭하면 상세 페이지로 이동합니다.");
@@ -147,7 +153,7 @@ public class AiChatService {
                     sb.append("회원님의 <b>예약 완료</b> 내역입니다.<br>");
                 }
                 
-                sb.append("- <b>").append(dto.getTitle()).append("</b>")
+                sb.append("- <b>").append(escapeHtml(dto.getTitle())).append("</b>")
                   .append(" (").append(dto.getReserved_for_at()).append(")<br>");
                 
                 count++;
@@ -180,7 +186,7 @@ public class AiChatService {
             List<MainContentViewDTO> searchResult = contentService.getSearchList(searchDTO);
 
             if (searchResult == null || searchResult.isEmpty()) {
-                return "죄송합니다. '" + keyword + "' 관련 전시를 찾을 수 없어 캘린더에 추가하지 못했습니다.";
+                return "죄송합니다. '" + escapeHtml(keyword) + "' 관련 전시를 찾을 수 없어 캘린더에 추가하지 못했습니다.";
             }
 
             // 2. 가장 정확도 높은 첫 번째 결과 선택
@@ -197,7 +203,7 @@ public class AiChatService {
 
             calendarService.addPick(vo);
 
-            return "네, <b>[" + title + "]</b> 전시를 <b>" + date + "</b> 캘린더에 찜해드렸습니다!<br>마이페이지 캘린더에서 확인해 보세요.";
+            return "네, <b>[" + escapeHtml(title) + "]</b> 전시를 <b>" + escapeHtml(date) + "</b> 캘린더에 찜해드렸습니다!<br>마이페이지 캘린더에서 확인해 보세요.";
 
         } catch (Exception e) {
             e.printStackTrace();
@@ -206,27 +212,47 @@ public class AiChatService {
     }
     
     private String callOllama(String prompt) {
+        HttpURLConnection conn = null;
         try {
-            URL url = new URL(OLLAMA_URL);
-            HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+            URL url = new URL(ollamaUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(3000);
+            conn.setReadTimeout(15000);
             conn.setRequestMethod("POST");
             conn.setRequestProperty("Content-Type", "application/json");
             conn.setDoOutput(true);
-            String jsonBody = String.format("{\"model\": \"%s\", \"prompt\": \"%s\", \"stream\": false}", MODEL_NAME, prompt.replace("\"", "\\\"").replace("\n", " "));
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("model", modelName);
+            payload.put("prompt", prompt);
+            payload.put("stream", false);
+            byte[] input = OBJECT_MAPPER.writeValueAsBytes(payload);
             try (OutputStream os = conn.getOutputStream()) {
-                byte[] input = jsonBody.getBytes(StandardCharsets.UTF_8);
                 os.write(input, 0, input.length);
             }
             if (conn.getResponseCode() == 200) {
-                BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-                StringBuilder response = new StringBuilder();
-                String line;
-                while ((line = br.readLine()) != null) response.append(line);
-                ObjectMapper mapper = new ObjectMapper();
-                JsonNode node = mapper.readTree(response.toString());
-                return node.get("response").asText().trim();
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                    StringBuilder response = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) response.append(line);
+                    JsonNode node = OBJECT_MAPPER.readTree(response.toString());
+                    JsonNode text = node.get("response");
+                    return (text != null) ? text.asText().trim() : "CMD:OTHER";
+                }
             }
             return "CMD:OTHER";
-        } catch (Exception e) { return "CMD:OTHER"; }
+        } catch (Exception e) {
+            return "CMD:OTHER";
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
     }
 }

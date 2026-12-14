@@ -75,6 +75,9 @@ FROM (
     <where>
         <include refid="USER_VISIBLE_CONTENT" />
         AND c.end_at <![CDATA[>=]]> NOW()
+        <if test="content_kind != null and content_kind != ''">
+            AND c.content_kind = #{content_kind}
+        </if>
     </where>
 ) t
 
@@ -118,7 +121,7 @@ LIMIT #{limit}
 		WHERE created_at
 		>= DATE_SUB(NOW(), INTERVAL 30 DAY)
 		AND reservation_status IN
-		('PAID','CONFIRMED')  <!-- 실제 값으로 바꿔 -->
+		('DONE','VISITED')
 		GROUP BY content_id
 		) r ON r.content_id = c.content_id
 		LEFT JOIN (

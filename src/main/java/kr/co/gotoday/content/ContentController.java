@@ -47,12 +47,14 @@ public class ContentController {
 		Integer user_id = (user != null) ? user.getUser_id() : null;
 		//content 
 		ContentVO result = contentService.getDetailContents(content_id, user_id);
-		
-		if (user != null && result != null ) {
-	        // user도 있고, 컨텐츠도 있다면 
-	        int like = contentLikeService.checkContentLike( content_id,user.getUser_id());
-	        result.setLiked(like); // VO에 결과 담기
-	       
+		if (result == null) {
+			model.addAttribute("msg", "존재하지 않는 콘텐츠입니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
+		if (user != null) {
+	        int like = contentLikeService.checkContentLike(content_id, user.getUser_id());
+	        result.setLiked(like);
 	    }
 		
 		
@@ -84,25 +86,6 @@ public class ContentController {
 		return contentService.getAvailableTimesByContent(content_id, scheduled_at);
 	}
 
-	// 예약 post 보내기
-	@PostMapping("/reservation/select")
-	@ResponseBody
-	public void selectReservation(@RequestParam Integer content_id, @RequestParam String date,
-			@RequestParam String time, @RequestParam Integer schedule_id, HttpSession sess) {
-		sess.setAttribute("reservation_contentID", content_id);
-		sess.setAttribute("reservation_date", date);
-		sess.setAttribute("reservation_time", time);
-	}
-
-	// 예약 페이지 보내기
-	@GetMapping("/reservation/select")
-	public String selectTicket(HttpSession sess, Model model) {
-		model.addAttribute("content_id", sess.getAttribute("reservation_contentID"));
-		model.addAttribute("scheduled_at", sess.getAttribute("reservation_date"));
-		model.addAttribute("time_zone", sess.getAttribute("reservation_time"));
-		return "redirect:/reserve/quantity.do";
-	}
-	
 	//리뷰 더보기 버튼 누르면 해당 경로로 들어옴 -가빈
 	@GetMapping("/content/{contentId}/reviews")
 	public String loadMoreReviews(

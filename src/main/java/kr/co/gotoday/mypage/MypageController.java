@@ -442,6 +442,12 @@ public class MypageController {
 
 	    // 문의 + 답변 내용 조회
 	    List<MypageDTO> detailList = mypageService.getInquiryDetail(creplyId);
+	    if (detailList == null || detailList.isEmpty()
+	            || (detailList.get(0).getUser_id() != loginUser.getUser_id() && loginUser.getAdmin() != 1)) {
+	        model.addAttribute("msg", "본인의 문의 내역만 조회할 수 있습니다.");
+	        model.addAttribute("cmd", "back");
+	        return "common/return";
+	    }
 	    
 	    model.addAttribute("detailList", detailList);
 	    model.addAttribute("userName", loginUser.getName());

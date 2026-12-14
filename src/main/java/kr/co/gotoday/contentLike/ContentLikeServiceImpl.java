@@ -16,30 +16,22 @@ public class ContentLikeServiceImpl implements ContentLikeService{
 	//하트 관리하기 
 	@Transactional 
 	@Override
-	public ContentLikeVO getHeartByContentId(Integer content_id,Integer user_id) {
-		// TODO Auto-generated method stub
-		ContentLikeVO vo= new ContentLikeVO();
-		//일단 하트 확인하기
-		
-		if(userMapper.getUserById(user_id).getRole()==0) {
-		int isLiked= contentLikeMapper.checkHeartExists(content_id, user_id);
-		
-		if(isLiked==0) {
-			//없으면 
-			contentLikeMapper.updateHeart(content_id, user_id);
-			vo.setLiked(1);
-		}
-		else {
-			//있으면 
-			contentLikeMapper.deleteHeart(content_id, user_id);
-			vo.setLiked(0);
-		}
-		Integer like_count= contentLikeMapper.getHeart(content_id);
-		
+	public ContentLikeVO getHeartByContentId(Integer content_id, Integer user_id) {
+		ContentLikeVO vo = new ContentLikeVO();
 		vo.setContent_id(content_id);
-		vo.setCount_num(like_count==null ? 0: like_count);
-		return vo;
+		kr.co.gotoday.user.UserVO user = (user_id != null) ? userMapper.getUserById(user_id) : null;
+		if (user != null && user.getRole() == 0) {
+			int isLiked = contentLikeMapper.checkHeartExists(content_id, user_id);
+			if (isLiked == 0) {
+				contentLikeMapper.updateHeart(content_id, user_id);
+				vo.setLiked(1);
+			} else {
+				contentLikeMapper.deleteHeart(content_id, user_id);
+				vo.setLiked(0);
+			}
 		}
+		Integer like_count = contentLikeMapper.getHeart(content_id);
+		vo.setCount_num(like_count == null ? 0 : like_count);
 		return vo;
 	}
 	@Override
