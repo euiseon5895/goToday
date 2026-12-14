@@ -37,7 +37,9 @@ public class AiChatService {
     @Value("${ollama.url:http://localhost:11434/api/generate}")
     private String ollamaUrl;
     @Value("${ollama.model:gemma3}")
-    private String modelName; 
+    private String modelName;
+    @Value("${rag.service.url:http://localhost:8000/api/rag/query}")
+    private String ragServiceUrl;
 
     public String processUserRequest(String userMsg, int userId) {
         
@@ -85,6 +87,10 @@ public class AiChatService {
             return "예약 및 취소는 마이페이지에서 가능합니다.<br><a href='/mypage/main'>[마이페이지 바로가기]</a>";
             
         } else {
+            String ragReply = callRagService(userMsg);
+            if (ragReply != null && !ragReply.isEmpty()) {
+                return ragReply;
+            }
             return "정확한 안내를 위해 1:1 문의를 이용해주세요.<br><a href='/mypage/reply_list'>[1:1 문의 바로가기]</a>";
         }
     }
@@ -211,7 +217,7 @@ public class AiChatService {
         }
     }
     
-    private String callOllama(String prompt) {
+    String callOllama(String prompt) {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(ollamaUrl);
@@ -242,6 +248,66 @@ public class AiChatService {
             return "CMD:OTHER";
         } catch (Exception e) {
             return "CMD:OTHER";
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    String callRagService(String userMsg) {
+        if (ragServiceUrl == null || ragServiceUrl.trim().isEmpty()) {
+            return null;
+        }
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(ragServiceUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setConnectTimeout(2000);
+            conn.setReadTimeout(5000);
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setDoOutput(true);
+
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("query", userMsg);
+            payload.put("top_k", 3);
+
+            byte[] input = OBJECT_MAPPER.writeValueAsBytes(payload);
+            try (OutputStream os = conn.getOutputStream()) {
+                os.write(input, 0, input.length);
+            }
+
+            if (conn.getResponseCode() != 200) {
+                return null;
+            }
+
+            StringBuilder response = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(
+                    new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) response.append(line);
+            }
+
+            JsonNode root = OBJECT_MAPPER.readTree(response.toString());
+            JsonNode sources = root.get("sources");
+            JsonNode answer = root.get("answer");
+            if (sources == null || !sources.isArray() || sources.size() == 0
+                    || answer == null || answer.asText().trim().isEmpty()) {
+                return null;
+            }
+
+            StringBuilder html = new StringBuilder();
+            html.append(escapeHtml(answer.asText().trim()));
+            for (JsonNode src : sources) {
+                JsonNode cid = src.get("content_id");
+                JsonNode title = src.get("title");
+                if (cid != null && cid.isInt() && cid.asInt() > 0 && title != null) {
+                    html.append("<br>- <a href='/detail/").append(cid.asInt()).append("' target='_blank'>")
+                        .append("<b>").append(escapeHtml(title.asText())).append("</b></a>");
+                }
+            }
+            return html.toString();
+        } catch (Exception e) {
+            return null;
         } finally {
             if (conn != null) conn.disconnect();
         }

@@ -13,6 +13,7 @@ naver.client-id=your_naver_client_id
 naver.client-secret=your_naver_client_secret
 naver.redirect-uri=http://localhost:8080/naverlogin
 
-# Ollama AI Chatbot (optional)
+# Ollama AI Chatbot & RAG Sidecar (optional)
 ollama.url=http://localhost:11434/api/generate
 ollama.model=gemma3
+rag.service.url=http://localhost:8000/api/rag/query
