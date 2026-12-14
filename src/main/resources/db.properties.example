@@ -1,0 +1,9 @@
+# MariaDB Connection Settings (copy to db.properties and fill in real values)
+db.driver=net.sf.log4jdbc.sql.jdbcapi.DriverSpy
+db.url=jdbc:log4jdbc:mariadb://localhost:3306/gotoday?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+db.username=your_db_user
+db.password=your_db_password
+
+# HikariCP
+spring.datasource.hikari.maximum-pool-size=10
+spring.datasource.hikari.minimum-idle=2
