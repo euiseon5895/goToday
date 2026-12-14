@@ -27,6 +27,6 @@ public interface ReservationMapper {
 	List<ReservationListDTO> findReservationListByUserId(Map<String, Object> map);
 	ReservationDetailDTO findReservationDetailById(Map<String, Object> map);
 	ContentScheduleVO findCurrentTickets(int schedule_id);
-	int findReservationWithVendorMoblieStatus(int reserve_id);
+	Integer findReservationWithVendorMoblieStatus(int reserve_id);
 	
 }

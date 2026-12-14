@@ -36,20 +36,33 @@ public class UserController {
 			, HttpSession session
 	        , Model model) {
     	
-    	if (redirect != null) {
+    	if (isSafeRedirect(redirect)) {
             session.setAttribute("redirectAfterLogin", redirect);
         }
     	
     	String state = OAuthStateUtil.generateState();
         session.setAttribute("NAVER_STATE", state);
+        String kakaoState = OAuthStateUtil.generateState();
+        session.setAttribute("KAKAO_STATE", kakaoState);
 
     	model.addAttribute("REST_API_KEY", kakaoRestApiKey);
         model.addAttribute("REDIRECT_URI", kakaoRedirectUri);
+        model.addAttribute("KAKAO_STATE", kakaoState);
         model.addAttribute("NAVER_CLIENT_ID", naverClientId);
         model.addAttribute("NAVER_REDIRECT_URI", naverRedirectUri);
         model.addAttribute("NAVER_STATE", state);
         return "member/login";		
 	}
+
+    static boolean isSafeRedirect(String redirect) {
+        if (redirect == null || redirect.isEmpty()) {
+            return false;
+        }
+        if (redirect.contains("\r") || redirect.contains("\n") || redirect.contains("\\")) {
+            return false;
+        }
+        return redirect.startsWith("/") && !redirect.startsWith("//");
+    }
     
     // 로그인 처리
     @PostMapping("/member/login")
@@ -78,7 +91,7 @@ public class UserController {
                 String redirect = (String) sess.getAttribute("redirectAfterLogin");
                 sess.removeAttribute("redirectAfterLogin");
 
-                if (redirect != null) {
+                if (isSafeRedirect(redirect)) {
                     return "redirect:" + redirect;
                 }
                 return "redirect:/main";
@@ -105,6 +118,18 @@ public class UserController {
     // 회원가입 1단계: 정보입력 처리
     @PostMapping("/member/register1")
     public String registerUserStep1(HttpSession sess, UserVO vo, Model model) {	
+        String email = vo.getEmail() != null ? vo.getEmail().trim() : "";
+        int atIdx = email.indexOf('@');
+        if (atIdx <= 0 || atIdx >= email.length() - 1 || email.indexOf('@', atIdx + 1) != -1) {
+            model.addAttribute("msg", "올바른 이메일 형식을 입력해주세요.");
+            model.addAttribute("cmd", "back");
+            return "common/return";
+        }
+        vo.setEmail(email);
+        vo.setAdmin(0);
+        if (vo.getRole() != 0 && vo.getRole() != 1) {
+            vo.setRole(0);
+        }
     	boolean result = userService.registerUserInfo(vo);
 
         if (!result) {
@@ -213,32 +238,47 @@ public class UserController {
     
     // 카카오톡 로그인 확인
     @GetMapping("/kakaoLogin")
-    public String kakaoCallback(@RequestParam("code") String code
-    		, HttpSession session) {
+    public String kakaoCallback(@RequestParam("code") String code,
+    		@RequestParam(value = "state", required = false) String state,
+    		HttpSession session,
+    		RedirectAttributes ra) {
     	
     	// 이미 로그인된 경우 → 재호출 방지
         if (session.getAttribute("loginSess") != null) {
             return "redirect:/main";
+        }
+
+        String savedState = (String) session.getAttribute("KAKAO_STATE");
+        session.removeAttribute("KAKAO_STATE");
+        if (savedState == null || state == null || !savedState.equals(state)) {
+            ra.addFlashAttribute("loginError", "비정상적인 로그인 요청입니다. 다시 시도해주세요.");
+            return "redirect:/member/login";
         }
         
     	// Access Token 받기
         String accessToken = userService.getKakaoAccessToken(code);      
         // 카카오로부터 사용자 정보 가져오기
         UserVO kakaoUser = userService.getKakaoUserInfo(accessToken);
+        if (kakaoUser == null || kakaoUser.getKakao_email() == null || kakaoUser.getKakao_email().trim().isEmpty()) {
+            ra.addFlashAttribute("loginError", "카카오 이메일 제공 동의가 필요합니다.");
+            return "redirect:/member/login";
+        }
         // DB에 해당 이메일로 가입된 유저가 있는지 확인
         UserVO dbUser = userService.loginByEmail(kakaoUser.getKakao_email());
-        
         
         if (dbUser == null) {
             // 신규 회원) DB에 저장
             userService.insertKakaoUser(kakaoUser);
             dbUser = userService.loginByEmail(kakaoUser.getKakao_email());
-            System.out.println("신규 카카오 유저 등록 완료: " + dbUser.getKakao_email());
-        } else {
-            // 기존 회원) 이미 DB에 있으므로 insert 과정 건너뜀
-            System.out.println("기존 카카오 유저 로그인: " + dbUser.getEmail());
+        } else if (!"K".equals(dbUser.getLogin_type())) {
+            ra.addFlashAttribute("loginError", "이미 다른 방식으로 가입된 이메일입니다. 기존 로그인 방식을 이용해주세요.");
+            return "redirect:/member/login";
         }
-        
+
+        if (dbUser != null) {
+            dbUser.setPassword(null);
+            dbUser.setAdmin(0);
+        }
         session.setAttribute("loginSess", dbUser); 
         
         return "redirect:/main";
@@ -359,7 +399,7 @@ public class UserController {
     			
     			return "member/login";
     	}
-    	if(!vo.getEmail().contains("@")) {
+    	if(vo.getAdmin() == 1) {
     		  sess.setAttribute("loginSess", vo);
     		return "redirect:/admin/main";
     	}

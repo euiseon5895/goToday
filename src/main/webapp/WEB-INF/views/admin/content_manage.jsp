@@ -125,7 +125,7 @@ $(document).on('click', '.btn-act', function () {
 
     $.ajax({
         url: ctx + '/admin/content_manage/act',
-        type: 'get',
+        type: 'post',
         data: { content_id: contentId },
         success() {
             loadContentList(); 
@@ -145,7 +145,7 @@ $(document).on('click', '.btn-delete', function () {
 
     $.ajax({
         url: ctx + '/admin/content_manage/delete',
-        type: 'get',
+        type: 'post',
         data: { content_id: contentId },
         success() {
             loadContentList();

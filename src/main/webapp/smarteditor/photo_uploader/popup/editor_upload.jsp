@@ -2,32 +2,37 @@
 <%@ page contentType="text/html; charset=utf-8" %>
 <%@ page import="java.util.*" %>
 <%@ page import="java.io.*" %>
-<%@ page import="java.net.URLEncoder"%>
 <%@ page import="util.*"%>
-<%@ page import="com.oreilly.servlet.MultipartRequest, com.oreilly.servlet.multipart.DefaultFileRenamePolicy" %>
+<%@ page import="com.oreilly.servlet.MultipartRequest" %>
 <%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core"%>
-<c:set var="ctx" value="${pageContext.request.contextPath}" />
-<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
-<head>
-<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-</head>
-<body onload="document.frm.submit();">
+<%!
+private String escHtml(String s) {
+    if (s == null) return "";
+    return s.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+            .replace("'", "&#39;");
+}
+%>
 <%
-
-
-
-String uploadRoot = System.getenv("UPLOAD_PATH"); // /app/upload
-if (uploadRoot == null) {
-    throw new RuntimeException("UPLOAD_PATH env not set");
+if (session.getAttribute("loginSess") == null) {
+    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+    out.print("Unauthorized");
+    return;
 }
 
-String realUploadPath = uploadRoot + "/editor";
+String uploadRoot = System.getenv("UPLOAD_PATH");
+if (uploadRoot == null || uploadRoot.trim().isEmpty()) {
+    uploadRoot = application.getRealPath("/upload");
+}
+
+String realUploadPath = uploadRoot + File.separator + "editor";
 String savePath = "/upload/editor/";
+Set<String> allowedExts = new HashSet<String>(Arrays.asList(".jpg", ".jpeg", ".png", ".gif", ".webp"));
 
-int EDITOR_MAXSIZE 			= 20*1024*1024;
+int EDITOR_MAXSIZE = 20 * 1024 * 1024;
 
-// 폴더생성ㅎㅎ
 File moveDir = new File(realUploadPath);
 if (!moveDir.exists()) {
     moveDir.mkdirs();
@@ -42,62 +47,69 @@ MultipartRequest multi =
         new MyFileRenamePolicy()
     );
 
-String callback= multi.getParameter("callback");
-String callback_func= multi.getParameter("callback_func");
+String callback = multi.getParameter("callback");
+String callback_func = multi.getParameter("callback_func");
 
-//만약 위에서 수정한 HTML이 적용 안 되어 null이 올 경우를 대비한 기본값 설정--->이채원 추가 
-if (callback == null || callback.equals("null")) {
- callback = "/smarteditor/photo_uploader/popup/callback.html"; 
+if (callback == null || !callback.startsWith("/smarteditor/") || callback.contains("..")) {
+    callback = "/smarteditor/photo_uploader/popup/callback.html";
 }
-if (callback_func == null || callback_func.equals("null")) {
- callback_func = "tmp";
+if (callback_func == null || callback_func.equals("null") || !callback_func.matches("^[A-Za-z0-9_]+$")) {
+    callback_func = "tmp";
 }
 
 int fileCount = 0;
-
-String url = callback + "?callback_func=" + callback_func;
+boolean invalidExt = false;
 
 Enumeration fileNameParams = multi.getFileNames();
-String[] imgAlts = multi.getParameterValues("image_alt"); 
-String[] widths = multi.getParameterValues("width"); 
-
-String file_name = "";
-String org_value = "";
+String[] imgAlts = multi.getParameterValues("image_alt");
+String[] widths = multi.getParameterValues("width");
 %>
-<form action="<%=callback%>" method="post" id="frm" name="frm">
-	<input type="hidden" name="callback_func" value="<%=callback_func%>" />
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+</head>
+<body onload="document.frm.submit();">
+<form action="<%=escHtml(callback)%>" method="post" id="frm" name="frm">
+	<input type="hidden" name="callback_func" value="<%=escHtml(callback_func)%>" />
 	<input type="hidden" name="bNewLine" value="true" />
-<%  
-if(fileNameParams.hasMoreElements()){
+<%
+if (fileNameParams.hasMoreElements()) {
 	while (fileNameParams.hasMoreElements()) {
-			String fileName = (String)fileNameParams.nextElement();
-			file_name = multi.getFilesystemName(fileName);	// 실제이름
-			org_value = multi.getOriginalFileName(fileName);
-		if(!"".equals(file_name)){  
+		String fileName = (String) fileNameParams.nextElement();
+		String file_name = multi.getFilesystemName(fileName);
+		String org_value = multi.getOriginalFileName(fileName);
+		if (file_name != null && !"".equals(file_name)) {
+			String ext = file_name.contains(".") ? file_name.substring(file_name.lastIndexOf(".")).toLowerCase(Locale.ROOT) : "";
+			if (!allowedExts.contains(ext)) {
+				File uploaded = new File(realUploadPath, file_name);
+				if (uploaded.exists()) uploaded.delete();
+				invalidExt = true;
+				continue;
+			}
 			%>
-			<input type="hidden" name="sFileName" value="<%=org_value%>" />
-			<input type="hidden" name="sFileURL" value="<%=request.getContextPath()+savePath+file_name%>" />
-			<%if(imgAlts != null){ %>
-			<input type="hidden" name="alt" value="<%=URLDecoder.decode(imgAlts[fileCount], "utf-8")%>" />
+			<input type="hidden" name="sFileName" value="<%=escHtml(org_value)%>" />
+			<input type="hidden" name="sFileURL" value="<%=escHtml(request.getContextPath() + savePath + file_name)%>" />
+			<% if (imgAlts != null && fileCount < imgAlts.length) { %>
+			<input type="hidden" name="alt" value="<%=escHtml(URLDecoder.decode(imgAlts[fileCount], "utf-8"))%>" />
 			<% } %>
-			<%if(widths != null){ %>
-			<input type="hidden" name="width" value="<%=widths[fileCount]%>" />
+			<% if (widths != null && fileCount < widths.length) { %>
+			<input type="hidden" name="width" value="<%=escHtml(widths[fileCount])%>" />
 			<% } %>
 			<%
 			fileCount++;
-		} else {
-			continue;	
 		}
 	}
-%>
+	if (fileCount > 0) { %>
 	<input type="hidden" name="fileCnt" value="<%=fileCount%>" />
-<%
-}else{
+	<% } else { %>
+	<input type="hidden" name="errstr" value="<%= invalidExt ? "invalid_extension" : "error" %>" />
+	<% }
+} else {
 %>
 	<input type="hidden" name="errstr" value="error" />
 <%
 }
-//response.sendRedirect(url);
 %>
 </form>
 </body>

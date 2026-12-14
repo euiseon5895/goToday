@@ -24,10 +24,15 @@ public class UserServiceImpl implements UserService{
     @Override
     public UserVO login(UserVO vo) {
         try {
-            return userMapper.login(vo); // MyBatis/Mapper 호출
+            UserVO user = userMapper.login(vo);
+            if (user != null) {
+                user.setPassword(null);
+                user.setAdmin(0);
+            }
+            return user;
         } catch (Exception e) {
             e.printStackTrace();
-            return null; // 에러 발생 시 null 반환
+            return null;
         }
     }
 
@@ -124,7 +129,12 @@ public class UserServiceImpl implements UserService{
     
     @Override
     public UserVO adminLogin(UserVO vo) {
-        return userMapper.adminLogin(vo);
+        UserVO admin = userMapper.adminLogin(vo);
+        if (admin != null) {
+            admin.setAdmin(1);
+            admin.setPassword(null);
+        }
+        return admin;
     }
     
     // 관심사 수정

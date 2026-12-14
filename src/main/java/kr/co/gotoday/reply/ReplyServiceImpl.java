@@ -9,7 +9,7 @@ import javax.servlet.http.HttpServletRequest;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
+import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,6 +36,7 @@ public class ReplyServiceImpl implements ReplyService {
 	}
 
 	@Override
+	@Transactional
 	public int delete(int reply_id) {
 		mapper.deleteAdmin(reply_id);
 		return mapper.delete(reply_id);
@@ -48,6 +49,9 @@ public class ReplyServiceImpl implements ReplyService {
 
 	@Override
 	public Map<String, Object> list(ReplyVO param) {
+		if (param.getPage() < 1) {
+			param.setPage(1);
+		}
 		int count = mapper.count(param); // 총개수
         // 총페이지수
         int totalPage = count / 5;

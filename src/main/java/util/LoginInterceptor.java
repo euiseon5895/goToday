@@ -1,6 +1,7 @@
 package util;
 
 import java.io.PrintWriter;
+import java.net.URI;
 import java.net.URLEncoder;
 
 import javax.servlet.http.HttpServletRequest;
@@ -12,52 +13,80 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import kr.co.gotoday.user.UserVO;
 
-
 @Component
-public class LoginInterceptor implements HandlerInterceptor{
+public class LoginInterceptor implements HandlerInterceptor {
+
 	@Override
 	public boolean preHandle(HttpServletRequest request,
-            HttpServletResponse response,
-            Object handler) throws Exception {
-		HttpSession sess = request.getSession();
-	    UserVO login = (UserVO) sess.getAttribute("loginSess");
+			HttpServletResponse response,
+			Object handler) throws Exception {
+		HttpSession sess = request.getSession(false);
+		UserVO login = (sess != null) ? (UserVO) sess.getAttribute("loginSess") : null;
 
-	    if ("POST".equalsIgnoreCase(request.getMethod())) {
-	        return true;
-	    }
+		if (login != null) {
+			return true;
+		}
 
-	    if (login == null) {
-	        String contextPath = request.getContextPath();
-	        
-	        // 이 요청을 보내기 전 페이지(이전 페이지) 가져오기
-	        String referer = request.getHeader("Referer");
-	        String redirectUrl = "";
+		if (isAjaxOrJsonRequest(request)) {
+			response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+			response.setContentType("application/json; charset=UTF-8");
+			PrintWriter out = response.getWriter();
+			out.print("{\"success\":false,\"code\":\"NO_AUTH\",\"message\":\"로그인이 필요합니다.\"}");
+			out.flush();
+			return false;
+		}
 
-	        if (referer != null && !referer.isEmpty()) {
-	            if (referer.contains(contextPath)) {
-	                redirectUrl = referer.substring(referer.indexOf(contextPath) + contextPath.length());
-	            } else {
-	                redirectUrl = "/index.do"; // 외부에서 유입된 경우 기본 페이지 설정
-	            }
-	        } else {
-	            redirectUrl = "/main"; // 이전 페이지 정보가 없는 경우
-	        }
+		String contextPath = request.getContextPath();
+		String redirectUrl = extractSafeRedirect(request.getHeader("Referer"), request.getServerName(), contextPath);
+		String encodedUrl = URLEncoder.encode(redirectUrl, "UTF-8");
 
-	        // URL 인코딩 (특수문자 처리)
-	        String encodedUrl = URLEncoder.encode(redirectUrl, "UTF-8");
+		response.setContentType("text/html; charset=utf-8");
+		PrintWriter out = response.getWriter();
+		out.print("<script>");
+		out.print("alert('로그인 후 사용 가능합니다.');");
+		out.print("top.location.href='" + contextPath + "/member/login?redirect=" + encodedUrl + "';");
+		out.print("</script>");
+		out.flush();
+		return false;
+	}
 
-	        response.setContentType("text/html; charset=utf-8");
-	        PrintWriter out = response.getWriter();
+	static boolean isAjaxOrJsonRequest(HttpServletRequest request) {
+		String requestedWith = request.getHeader("X-Requested-With");
+		if ("XMLHttpRequest".equalsIgnoreCase(requestedWith)) {
+			return true;
+		}
+		String accept = request.getHeader("Accept");
+		if (accept != null && accept.contains("application/json") && !accept.contains("text/html")) {
+			return true;
+		}
+		String contentType = request.getContentType();
+		return contentType != null && contentType.toLowerCase().contains("application/json");
+	}
 
-	        out.print("<script>");
-	        out.print("alert('로그인 후 사용 가능합니다.');");
-	        out.print("top.location.href='" + contextPath + "/member/login?redirect=" + encodedUrl + "';");
-	        out.print("</script>");
-
-	        out.close();
-	        return false;
-	    }
-	    return true;
+	static String extractSafeRedirect(String referer, String serverName, String contextPath) {
+		if (referer == null || referer.isEmpty()) {
+			return "/main";
+		}
+		try {
+			URI uri = URI.create(referer);
+			if (uri.getHost() != null && serverName != null && !uri.getHost().equalsIgnoreCase(serverName)) {
+				return "/main";
+			}
+			String path = uri.getRawPath();
+			if (path == null || !path.startsWith("/") || path.startsWith("//")) {
+				return "/main";
+			}
+			if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+				path = path.substring(contextPath.length());
+				if (path.isEmpty()) {
+					path = "/main";
+				}
+			}
+			String query = uri.getRawQuery();
+			return (query != null && !query.isEmpty()) ? path + "?" + query : path;
+		} catch (IllegalArgumentException e) {
+			return "/main";
+		}
 	}
 }
 

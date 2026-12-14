@@ -62,7 +62,7 @@
         SELECT 
         	admin_id AS user_id
         	, email
-        	, password 
+        	, 1 AS admin
         FROM admin WHERE email = #{email} AND password = #{password}
     </select>
     

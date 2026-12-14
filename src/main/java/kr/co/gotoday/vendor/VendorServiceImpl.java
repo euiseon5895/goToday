@@ -2,9 +2,12 @@ package kr.co.gotoday.vendor;
 
 import java.io.File;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import javax.servlet.http.HttpServletRequest;
@@ -12,6 +15,7 @@ import javax.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import kr.co.gotoday.content.ContentScheduleVO;
@@ -30,28 +34,41 @@ public class VendorServiceImpl implements VendorService {
 	@Value("${upload.path}")
 	private String uploadPath;
 
+	private static final Set<String> ALLOWED_IMAGE_EXTS = Set.of(".jpg", ".jpeg", ".png", ".gif", ".webp");
+	private static final long MAX_SCHEDULE_DAYS = 365;
+
+	private String savePosterFile(MultipartFile file) {
+		String org = file.getOriginalFilename();
+		if (org == null || !org.contains(".")) {
+			throw new IllegalArgumentException("이미지 확장자가 올바르지 않습니다.");
+		}
+		String ext = org.substring(org.lastIndexOf(".")).toLowerCase(Locale.ROOT);
+		if (!ALLOWED_IMAGE_EXTS.contains(ext)) {
+			throw new IllegalArgumentException("허용되지 않은 파일 형식입니다: " + ext);
+		}
+		File dir = new File(uploadPath, "poster");
+		if (!dir.exists()) {
+			dir.mkdirs();
+		}
+		String filename = UUID.randomUUID().toString() + ext;
+		try {
+			file.transferTo(new File(dir, filename));
+			return "/upload/poster/" + filename;
+		} catch (Exception e) {
+			throw new RuntimeException("포스터 저장 중 오류가 발생했습니다.", e);
+		}
+	}
+
 	@Override
+	@Transactional
 	public int createContent(ContentVO contentVo, ContentScheduleVO contentScheduleVO, MultipartFile file,
 			HttpServletRequest request, List<String> timeList, Integer total_ticket) {
 		// 상시전시 에러 예방 코드
 		if (contentScheduleVO == null) {
 			contentScheduleVO = new ContentScheduleVO();
 		}
-		// 파일 명명
 		if (file != null && !file.isEmpty()) {
-			String uploadDir = uploadPath + "/poster";
-			String org = file.getOriginalFilename();
-			String ext = org.substring(org.lastIndexOf("."));
-			String filename = UUID.randomUUID().toString() + ext;
-
-			// 파일 저장
-			try {
-				file.transferTo(new File(uploadDir, filename));
-				contentVo.setMain_image_path("/upload/poster/" + filename);
-			} catch (Exception e) {
-				e.printStackTrace();
-				return 0;
-			}
+			contentVo.setMain_image_path(savePosterFile(file));
 		}
 		int r = vendorMapper.createContent(contentVo);
 
@@ -66,8 +83,9 @@ public class VendorServiceImpl implements VendorService {
 		// 시간대가 있을 때만 반복
 		LocalDate startDate = LocalDate.parse(contentVo.getStart_at());
 		LocalDate endDate = LocalDate.parse(contentVo.getEnd_at());
-
-		int a = 0;
+		if (endDate.isBefore(startDate) || ChronoUnit.DAYS.between(startDate, endDate) > MAX_SCHEDULE_DAYS) {
+			throw new IllegalArgumentException("일정 기간은 최대 365일 이내여야 합니다.");
+		}
 
 		for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(1)) {
 
@@ -151,18 +169,21 @@ public class VendorServiceImpl implements VendorService {
 	}
 
 	@Override
+	@Transactional
 	public int updateContent(ContentVO contentVo, ContentScheduleVO contentScheduleVO, MultipartFile file,
 			HttpServletRequest request, List<String> timeList, Integer total_ticket) {
 
 		if (contentVo == null) {
 			return 0;
 		}
-		// 기존 이미지 유지
-		if (file == null || file.isEmpty()) {
-			ContentVO origin = vendorMapper.selectContentOne(contentVo.getContent_id());
-			if (origin != null) {
-				contentVo.setMain_image_path(origin.getMain_image_path());
-			}
+		ContentVO origin = vendorMapper.selectContentOne(contentVo.getContent_id());
+		if (origin == null || origin.getUser_id() != contentVo.getUser_id()) {
+			return 0;
+		}
+		if (file != null && !file.isEmpty()) {
+			contentVo.setMain_image_path(savePosterFile(file));
+		} else {
+			contentVo.setMain_image_path(origin.getMain_image_path());
 		}
 		int r = vendorMapper.updateContent(contentVo);
 
@@ -178,7 +199,7 @@ public class VendorServiceImpl implements VendorService {
 	}
 	
 	@Override
-	public int findReservationWithVendorMoblieStatus(int reserve_id) { 
+	public Integer findReservationWithVendorMoblieStatus(int reserve_id) { 
 		return reservationMapper.findReservationWithVendorMoblieStatus(reserve_id);
 	}
 	

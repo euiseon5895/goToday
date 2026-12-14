@@ -31,7 +31,7 @@
 	</update>
 	
 	<update id="update" parameterType="kr.co.gotoday.replyVendor.ReplyVendorVO">
-		UPDATE reply SET 
+		UPDATE reply_vendor SET 
 			title=#{title}
 			, body=#{body}
 		 WHERE reply_vendor_id = #{reply_vendor_id}
@@ -49,12 +49,17 @@
 		<where>
 			reply_status = 0
 			<if test="searchWord != null and searchWord != ''">
-				<if test="searchType == 'all'">
-					AND (title LIKE '%${searchWord}%' OR body LIKE '%${searchWord}%')
-				</if>
-				<if test="searchType != 'all'">
-					AND ${searchType} LIKE '%${searchWord}%'
-				</if>
+				<choose>
+					<when test="searchType == 'title'">
+						AND title LIKE CONCAT('%', #{searchWord}, '%')
+					</when>
+					<when test="searchType == 'body'">
+						AND body LIKE CONCAT('%', #{searchWord}, '%')
+					</when>
+					<otherwise>
+						AND (title LIKE CONCAT('%', #{searchWord}, '%') OR body LIKE CONCAT('%', #{searchWord}, '%'))
+					</otherwise>
+				</choose>
 			</if>
 		</where>
 	</sql>

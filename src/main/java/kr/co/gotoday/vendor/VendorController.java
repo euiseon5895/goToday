@@ -80,6 +80,9 @@ public class VendorController {
 	@ResponseBody
 	public Map<String, Object> getAllContent(HttpSession session) {
 	    UserVO login = (UserVO) session.getAttribute("loginSess");
+	    if (login == null) {
+	        return Map.of("list", List.of());
+	    }
 
 	    List<ContentVO> list = vendorService.getAllContentForFilter(login.getUser_id());
 
@@ -121,8 +124,8 @@ public class VendorController {
 		if(content_id != null) {
 			ContentVO contentVO = vendorService.getContent(content_id);
 			
-			//보안: 본인 글 체크
-			if(contentVO.getUser_id() != login.getUser_id()) {
+			//보안: 존재 여부 및 본인 글 체크
+			if(contentVO == null || contentVO.getUser_id() != login.getUser_id()) {
 				return "redirect:/vendor/content_manage";
 			}
 			List<ContentScheduleVO> scheduleList = vendorService.getContentSchedule(content_id);
@@ -256,7 +259,7 @@ public class VendorController {
 	    } catch (Exception e) {
 	        e.printStackTrace();
 	        resultMap.put("success", false);
-	        resultMap.put("message","서버 내부 오류" + e.getMessage());
+	        resultMap.put("message", "서버 내부 오류가 발생했습니다.");
 	    }
 	    return resultMap;
 	}
@@ -295,7 +298,7 @@ public class VendorController {
 		} catch (Exception e) {
 			e.printStackTrace();
 			resultMap.put("success", false);
-			resultMap.put("message","서버 내부 오류" + e.getMessage());
+			resultMap.put("message", "서버 내부 오류가 발생했습니다.");
 		}
 		return resultMap;
 	}
@@ -308,7 +311,20 @@ public class VendorController {
 	}
 	
 	@GetMapping("/common/mobile/{reserve_id}")
-	public String moblieReserve (@PathVariable("reserve_id") int reserve_id, Model model) {
+	public String moblieReserve (@PathVariable("reserve_id") int reserve_id, HttpSession session, Model model) {
+		UserVO login = (UserVO) session.getAttribute("loginSess");
+		if (login == null) {
+			model.addAttribute("msg", "로그인이 필요합니다.");
+			model.addAttribute("cmd", "move");
+			model.addAttribute("url", "/member/login");
+			return "common/return";
+		}
+		Integer vendorId = vendorService.findReservationWithVendorMoblieStatus(reserve_id);
+		if (login.getAdmin() != 1 && (vendorId == null || vendorId != login.getUser_id())) {
+			model.addAttribute("msg", "해당 예약 정보를 조회할 권한이 없습니다.");
+			model.addAttribute("cmd", "back");
+			return "common/return";
+		}
 		VendorReservationListDTO reservation = vendorService.findReservationByVendorMobile(reserve_id);
 		
 		if (reservation == null) {
