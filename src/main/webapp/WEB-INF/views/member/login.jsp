@@ -1,7 +1,8 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8"%>
-<%@ taglib prefix = "c" uri = "http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -35,8 +36,9 @@ $(function() {
 });
 </script>
 <c:if test="${not empty msg}">
+<div id="flashLoginMsg" data-msg="${fn:escapeXml(msg)}" hidden></div>
 <script>
-    alert("${msg}");
+    alert(document.getElementById("flashLoginMsg").getAttribute("data-msg"));
 </script>
 </c:if>
 </head>
@@ -52,15 +54,15 @@ $(function() {
 				<label><input type="radio" name="role" value="1"> 기업 회원</label>
 			</div>
 			<div class="form-group">
-				<label class="form-label">이메일 주소</label>
-				<input type="email" name="email" class="form-input" placeholder="이메일을 입력해주세요." required>
+				<label class="form-label" for="email">이메일 주소</label>
+				<input type="email" id="email" name="email" class="form-input" placeholder="이메일을 입력해주세요." required>
 			</div>
 			<div class="form-group">
-				<label class="form-label">PASSWORD</label>
+				<label class="form-label" for="password">PASSWORD</label>
 				<div class="password-wrapper">
 					<input type="password" id="password" name="password" class="form-input" placeholder="비밀번호를 입력해주세요." required>
-					<button type="button" id="togglePassword" class="password-toggle">
-						<img src="${pageContext.request.contextPath}/img/eye-icon.svg" alt="eye">
+					<button type="button" id="togglePassword" class="password-toggle" aria-label="비밀번호 표시 전환">
+						<img src="${pageContext.request.contextPath}/img/eye-icon.svg" alt="비밀번호 보기">
 					</button>
 				</div>
 			</div>
@@ -73,17 +75,17 @@ $(function() {
 				<a href="${pageContext.request.contextPath}/member/find_account?type=pw">비밀번호 찾기</a>
 			</div>
 
-			회원이 아니신가요? 
-			<button type="button" id="btnRegister" class="btn btn-secondary">SIGN IN</button>
+			<p class="register-hint">회원이 아니신가요?</p>
+			<button type="button" id="btnRegister" class="btn btn-secondary">SIGN UP</button>
 
 			<c:if test="${not empty loginError}">
 				<div class="login-error">
-					${loginError}
+					<c:out value="${loginError}" />
 				</div>
 			</c:if>
 
 			<div id="socialLogin" class="social-login">
-				<a href="https://kauth.kakao.com/oauth/authorize?client_id=${REST_API_KEY}&redirect_uri=${REDIRECT_URI}&response_type=code&scope=account_email,profile_nickname" class="btn-social btn-kakao">
+				<a href="https://kauth.kakao.com/oauth/authorize?client_id=${REST_API_KEY}&redirect_uri=${REDIRECT_URI}&response_type=code&state=${KAKAO_STATE}&scope=account_email,profile_nickname" class="btn-social btn-kakao">
 					<span class="kakao-icon"></span> 카카오 로그인
 				</a>
 				<a href="https://nid.naver.com/oauth2.0/authorize?response_type=code&client_id=${NAVER_CLIENT_ID}&state=${NAVER_STATE}&redirect_uri=${NAVER_REDIRECT_URI}" class="btn-social btn-naver">

@@ -10,7 +10,7 @@
 
 <aside class="sidebar">
 	<div class="sidebar-header">
-		<h1 class="logo">ExhibiReserve</h1>
+		<h1 class="logo">GoToday</h1>
 		<p class="logo-sub">ADMIN MANAGEMENT</p>
 	</div>
 

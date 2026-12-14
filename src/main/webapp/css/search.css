@@ -1,13 +1,10 @@
+@charset "UTF-8";
 /* @formatter:off */
 
-@charset "UTF-8";
-body { background: pink !important; }
-
-:root { --main-color: #4dc3ff; }
+:root { --main-color: #0077b6; }
 
 .search-page {
   width: 100%;
-  background: #f3f3f3;
   background: #fff;
   min-height: 100vh;
 }

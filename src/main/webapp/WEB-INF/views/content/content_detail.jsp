@@ -75,7 +75,7 @@ $(function() {
             $(".tab-panel").eq(2).html(html);
 
             // 주소만 바꾸기(새로고침 없음)
-            history.replaceState(null, "", `?tab=inquiry&inquiryPage=${page}`);
+            history.replaceState(null, "", "?tab=inquiry&inquiryPage=" + encodeURIComponent(page));
           }
         });
       });
@@ -267,8 +267,8 @@ $(function() {
             } else {
                 alert(res);
             }
-        }).fail(function(){
-        	const msg = res.responseText;
+        }).fail(function(res){
+        	const msg = res && res.responseText;
             alert(msg || "예약 요청 중 오류가 발생했습니다.");
         });
     });

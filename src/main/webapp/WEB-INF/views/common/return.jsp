@@ -1,25 +1,29 @@
 <%@ page language="java" contentType="text/html; charset=UTF-8"
     pageEncoding="UTF-8"%>
-<%@ taglib prefix = "c" uri = "http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="c" uri="http://java.sun.com/jsp/jstl/core" %>
+<%@ taglib prefix="fn" uri="http://java.sun.com/jsp/jstl/functions" %>
 <!DOCTYPE html>
-<html>
+<html lang="ko">
 <head>
 <meta charset="UTF-8">
-<title>Insert title here</title>
-<script>
-	//서버에서 저장된 msg가 담김.
-	alert('${msg}');
-
-	<c:if test = "${cmd == 'back'}">
-		history.back();
-	</c:if> 
-	<c:if test = "${cmd == 'move'}">
-		location.href = "${url}";
-	</c:if>
-	
-</script>
+<title>알림 | GoToday</title>
 </head>
-<body>
-
+<body data-msg="${fn:escapeXml(msg)}" data-cmd="${fn:escapeXml(cmd)}" data-url="${fn:escapeXml(url)}">
+<script>
+	(function() {
+		var body = document.body;
+		var msg = body.getAttribute('data-msg');
+		var cmd = body.getAttribute('data-cmd');
+		var url = body.getAttribute('data-url');
+		if (msg) {
+			alert(msg);
+		}
+		if (cmd === 'back') {
+			history.back();
+		} else if (cmd === 'move' && url) {
+			location.href = url;
+		}
+	})();
+</script>
 </body>
 </html>

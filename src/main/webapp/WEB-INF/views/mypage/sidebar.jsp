@@ -117,11 +117,11 @@ $(function() {
 	<div class="user-profile">
 		<div class="user-name">
 			<a href="${pageContext.request.contextPath}/mypage/main" target="_top" style="text-decoration: none; color: inherit;">
-				<strong> ${not empty sessionScope.userName ? sessionScope.userName : '홍길동'}</strong> 님
+				<strong><c:out value="${not empty sessionScope.userName ? sessionScope.userName : (not empty sessionScope.loginSess.name ? sessionScope.loginSess.name : '회원')}" /></strong> 님
 			</a>
 		</div>
 		<div class="user-email">
-			${not empty sessionScope.userEmail ? sessionScope.userEmail : 'user@email.com'}
+			<c:out value="${not empty sessionScope.userEmail ? sessionScope.userEmail : sessionScope.loginSess.email}" />
 		</div>
 		<button type="button" class="logout-btn" onclick="logout()">로그아웃</button>
 	</div>

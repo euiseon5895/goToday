@@ -4,7 +4,7 @@
    1. 기본 스타일
 ========================= */
 :root { 
-	--main-color: #4dc3ff;
+	--main-color: #0077b6;
 }
 
 * {
@@ -15,7 +15,7 @@
 
 body {
 	font-family: 'Pretendard', sans-serif;
-	overflow-x: hidden;
+	overflow-x: clip;
 	background-color: #fff;
 }
 

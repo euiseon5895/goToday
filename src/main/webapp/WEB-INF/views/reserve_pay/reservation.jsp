@@ -11,17 +11,15 @@
 </head>
 <body>
 
-    <header class="header">
-        <jsp:include page="/WEB-INF/views/common/header.jsp" />
-    </header>
+    <jsp:include page="/WEB-INF/views/common/header.jsp" />
 
     <main class="main-wrapper">
         <div class="page-header">
-            <h1>${contentVO.title}</h1>
+            <h1><c:out value="${contentVO.title}" /></h1>
             <p>관람하실 인원을 선택해주세요.</p>
             <p class="purchase-notice">※ 1인당 최대 10매까지 구매 가능합니다.<br>단체 구매는 Q&A 게시판에 문의해주세요.</p>
             <div class="highlight-date">
-                📅 방문 예정일: ${reservationDTO.reserved_for_at} (${reservationDTO.time_zone})
+                방문 예정일: <c:out value="${reservationDTO.reserved_for_at}" /> (<c:out value="${reservationDTO.time_zone}" />)
             </div>
         </div>
 

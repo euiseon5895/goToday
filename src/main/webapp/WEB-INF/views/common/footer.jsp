@@ -109,41 +109,28 @@
 <footer class="site-footer">
     <div class="footer-container">
         <div class="footer-logo">
-            <img src="<c:url value='/img/logo3.png'/>" alt="COMPANY LOGO">
+            <img src="<c:url value='/img/logo3.png'/>" alt="GoToday 로고">
         </div>
 
         <div class="footer-content">
-            <div class="company-name">(주)머지 (MERGE)</div>
+            <div class="company-name">GoToday</div>
             <div class="info-line">
-                <span>대표 : 김가빈</span>
-                <span>주소 : 서울특별시 마포구 월드컵북로4길 77 (에이아이 복지몰)</span>
+                <span>전시·팝업스토어 예매 플랫폼</span>
+                <span>서울특별시 마포구 월드컵북로4길 77</span>
             </div>
             <div class="info-line">
-                <span>이메일 : <a href="mailto:help@company.com">been.dev.kim@gmail.com</a></span>
-                <span>고객센터 : 1588-XXXX</span>
-                <a href="${pageContext.request.contextPath}/reply/index.do" style="color: #333; font-weight: 700;">1:1 문의 ></a>
-            </div>
-            <div class="info-line">
-                <span>사업자등록번호 : 000-00-00000</span>
-                <span>통신판매업신고 : 제2026-서울OO-0000호</span>
-                <a href="#" style="color: #333; font-weight: 700;">사업자 정보 확인 ></a>
-            </div>
-            <div class="info-line">
-                <span>호스팅 서비스사업자 : (주)MERGE</span>
+                <span>문의 : <a href="${pageContext.request.contextPath}/reply/index" style="color: #333; font-weight: 700;">1:1 고객 문의</a></span>
+                <span><a href="${pageContext.request.contextPath}/replyVendor/index" style="color: #333; font-weight: 700;">업체 문의</a></span>
             </div>
             <div class="copyright">
-                Copyright © COMPANY Corp. All Rights Reserved.
+                Copyright &copy; GoToday. All Rights Reserved.
             </div>
         </div>
 
         <div class="footer-right">
-            <div class="sgi-logo">
-                <a href="#" style="font-size: 11px; color: #666; text-decoration: none;">서비스가입사실확인 ></a>
-            </div>
             <div class="escrow-info">
-                고객님은 안전거래를 위한 현금 등으로 결제 시<br>
-                저희 쇼핑몰에서 가입한 구매안전서비스를<br>
-                이용하실 수 있습니다.
+                토스페이먼츠 결제 연동 및<br>
+                안전 예매 서비스를 제공합니다.
             </div>
         </div>
     </div>
